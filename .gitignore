@@ -33,6 +33,16 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Native build caches generated inside the pinned OCR plugin.
+/third_party/flutter_paddle_ocr_v5/.dart_tool/
+/third_party/flutter_paddle_ocr_v5/android/.gradle/
+/third_party/flutter_paddle_ocr_v5/android/.cxx/
+/third_party/flutter_paddle_ocr_v5/android/build/
+/third_party/flutter_paddle_ocr_v5/android/cache/
+/third_party/flutter_paddle_ocr_v5/android/OpenCV/
+/third_party/flutter_paddle_ocr_v5/android/OnnxRuntime/
+/third_party/flutter_paddle_ocr_v5/ios/Frameworks/
+
 # Symbolication related
 app.*.symbols
 

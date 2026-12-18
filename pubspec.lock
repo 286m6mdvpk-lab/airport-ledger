@@ -301,9 +301,9 @@ packages:
   flutter_paddle_ocr_v5:
     dependency: "direct main"
     description:
-      name: flutter_paddle_ocr_v5
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/flutter_paddle_ocr_v5"
+      relative: true
+    source: path
     version: "0.0.3"
   flutter_plugin_android_lifecycle:
     dependency: transitive

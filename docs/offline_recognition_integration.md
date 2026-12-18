@@ -44,7 +44,7 @@
 
 ### iOS
 
-- 最低 iOS 15，使用 CocoaPods 静态框架。
+- 最低 iOS 15.1，使用 CocoaPods 静态框架。
 - 插件依赖 `onnxruntime-c`，构建时获取 OpenCV 4.5.5 iOS framework。
 - 需保留 `NSCameraUsageDescription` 和相册权限说明。
 - 真机 arm64 构建；当前 OpenCV framework 不支持 arm64 模拟器切片。
