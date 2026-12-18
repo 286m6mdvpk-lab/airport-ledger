@@ -52,6 +52,7 @@ class HomePage extends StatelessWidget {
                 _HomeWorkbench(
                   viewModel: viewModel,
                   task: task,
+                  onPreview: () => _openPreview(context),
                 ),
               Positioned(
                 left: 0,
@@ -171,10 +172,12 @@ class _HomeWorkbench extends StatelessWidget {
   const _HomeWorkbench({
     required this.viewModel,
     required this.task,
+    required this.onPreview,
   });
 
   final TaskViewModel viewModel;
   final LedgerTask task;
+  final VoidCallback onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +204,31 @@ class _HomeWorkbench extends StatelessWidget {
                     _TopHeader(task: task),
                     const SizedBox(height: 10),
                     _TimelinePanel(task: task),
+                    const SizedBox(height: 10),
+                    _CurrentStepPanel(
+                      task: task,
+                      pickingPhoto: viewModel.pickingPhoto,
+                      recognizing: viewModel.recognizing,
+                      onNotification: () => _recordNow(
+                        context,
+                        title: '通知',
+                        action: (DateTime at) => viewModel.recordNotification(at: at),
+                      ),
+                      onArrival: () => _recordNow(
+                        context,
+                        title: '到岗',
+                        action: (DateTime at) => viewModel.recordArrival(at: at),
+                      ),
+                      onPhoto: () => _showPhotoSourceSheet(context),
+                      onRetry: () => _retryRecognition(context),
+                      onEditFields: () => _editFields(context),
+                      onWithdrawal: () => _recordNow(
+                        context,
+                        title: '撤岗',
+                        action: (DateTime at) => viewModel.recordWithdrawal(at: at),
+                      ),
+                      onPreview: onPreview,
+                    ),
                     const SizedBox(height: 10),
                     _GateSelectorPanel(
                       task: task,
@@ -843,6 +871,266 @@ class _TimelineConnectorPainter extends CustomPainter {
   }
 }
 
+class _CurrentStepPanel extends StatelessWidget {
+  const _CurrentStepPanel({
+    required this.task,
+    required this.pickingPhoto,
+    required this.recognizing,
+    required this.onNotification,
+    required this.onArrival,
+    required this.onPhoto,
+    required this.onRetry,
+    required this.onEditFields,
+    required this.onWithdrawal,
+    required this.onPreview,
+  });
+
+  final LedgerTask task;
+  final bool pickingPhoto;
+  final bool recognizing;
+  final VoidCallback onNotification;
+  final VoidCallback onArrival;
+  final VoidCallback onPhoto;
+  final VoidCallback onRetry;
+  final VoidCallback onEditFields;
+  final VoidCallback onWithdrawal;
+  final VoidCallback onPreview;
+
+  _CurrentAction _currentAction() {
+    if (task.isWithdrawn) {
+      return _CurrentAction(
+        step: '完成',
+        title: '本班台账已完成',
+        detail: '到台账预览核对内容，再复制或分享。',
+        icon: Icons.task_alt_rounded,
+        color: MinecraftColors.grass,
+        primaryLabel: '打开台账预览',
+        onPrimary: onPreview,
+      );
+    }
+    if (pickingPhoto) {
+      return const _CurrentAction(
+        step: '03',
+        title: '正在获取签单照片',
+        detail: '照片会先保存到手机；不会阻塞后续撤岗。',
+        icon: Icons.photo_camera_rounded,
+        color: Color(0xFFA66D27),
+        primaryLabel: '正在获取照片...',
+        primaryEnabled: false,
+      );
+    }
+    if (recognizing || task.recognitionStatus == RecognitionStatus.recognizing) {
+      return const _CurrentAction(
+        step: '03',
+        title: 'PP-OCRv5 离线识别中',
+        detail: '无需联网。现在可以继续记录时间，最多等待 8 秒。',
+        icon: Icons.document_scanner_rounded,
+        color: MinecraftColors.cyan,
+        primaryLabel: '正在离线识别...',
+        primaryEnabled: false,
+      );
+    }
+    if (task.notifiedAtMillis == null) {
+      return _CurrentAction(
+        step: '01',
+        title: '记录通知时间',
+        detail: '接到调度通知后点一下，系统取手机当前时间。',
+        icon: Icons.notifications_active_rounded,
+        color: MinecraftColors.cyan,
+        primaryLabel: '确认通知时间',
+        onPrimary: onNotification,
+      );
+    }
+    if (task.arrivedAtMillis == null) {
+      return _CurrentAction(
+        step: '02',
+        title: '记录到岗时间',
+        detail: '确认后自动复制到岗短句，并预填开始检查时间。',
+        icon: Icons.location_on_rounded,
+        color: MinecraftColors.grass,
+        primaryLabel: '确认到岗时间',
+        onPrimary: onArrival,
+      );
+    }
+    if (!task.hasPhoto) {
+      return _CurrentAction(
+        step: '03',
+        title: '拍摄或选择签单',
+        detail: '照片先存本机，再使用内置 PP-OCRv5 完全离线识别。',
+        icon: Icons.document_scanner_rounded,
+        color: const Color(0xFFA66D27),
+        primaryLabel: '打开拍照 / 相册',
+        onPrimary: onPhoto,
+      );
+    }
+    if (task.recognitionStatus == RecognitionStatus.pending) {
+      return _CurrentAction(
+        step: '03',
+        title: '核对签单信息',
+        detail: '自动识别未完成，可重试，也可直接进入表单人工修正。',
+        icon: Icons.fact_check_rounded,
+        color: MinecraftColors.danger,
+        primaryLabel: '重试识别',
+        onPrimary: onRetry,
+        secondaryLabel: '人工修正',
+        onSecondary: onEditFields,
+      );
+    }
+    return _CurrentAction(
+      step: '04',
+      title: '核对信息并记录撤岗',
+      detail: '检查完毕后确认撤岗，系统自动按提前 2 分钟计算完毕时间。',
+      icon: Icons.logout_rounded,
+      color: MinecraftColors.danger,
+      primaryLabel: '确认撤岗时间',
+      onPrimary: onWithdrawal,
+      secondaryLabel: '修正签单',
+      onSecondary: onEditFields,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final _CurrentAction action = _currentAction();
+    return PixelPanel(
+      fill: const Color(0xFFFFF8DF),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: action.color,
+                  border: Border.all(
+                    color: MinecraftColors.border,
+                    width: 3,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  action.icon,
+                  size: 25,
+                  color: MinecraftColors.white,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '下一步 · ${action.step}',
+                      key: const Key('current-step-label'),
+                      style: pixelText(
+                        size: 10,
+                        color: action.color,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      action.title,
+                      key: const Key('current-step-title'),
+                      style: pixelText(size: 15),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      action.detail,
+                      key: const Key('current-step-detail'),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: pixelText(
+                        size: 10,
+                        color: MinecraftColors.textSoft,
+                        weight: FontWeight.w600,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (action.secondaryLabel != null) ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: MinecraftButton(
+                    key: const Key('current-step-primary'),
+                    title: action.primaryLabel,
+                    icon: Icons.arrow_forward_rounded,
+                    height: 54,
+                    compact: true,
+                    color: action.color,
+                    enabled: action.primaryEnabled,
+                    onPressed: action.onPrimary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: MinecraftButton(
+                    key: const Key('current-step-secondary'),
+                    title: action.secondaryLabel!,
+                    icon: Icons.edit_rounded,
+                    height: 54,
+                    compact: true,
+                    color: MinecraftColors.stoneDark,
+                    onPressed: action.onSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ] else
+            MinecraftButton(
+              key: const Key('current-step-primary'),
+              title: action.primaryLabel,
+              icon: action.primaryEnabled
+                  ? Icons.arrow_forward_rounded
+                  : Icons.hourglass_top_rounded,
+              height: 54,
+              compact: true,
+              color: action.color,
+              enabled: action.primaryEnabled,
+              onPressed: action.onPrimary,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CurrentAction {
+  const _CurrentAction({
+    required this.step,
+    required this.title,
+    required this.detail,
+    required this.icon,
+    required this.color,
+    required this.primaryLabel,
+    this.onPrimary,
+    this.primaryEnabled = true,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
+
+  final String step;
+  final String title;
+  final String detail;
+  final IconData icon;
+  final Color color;
+  final String primaryLabel;
+  final VoidCallback? onPrimary;
+  final bool primaryEnabled;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+}
+
 class _GateSelectorPanel extends StatelessWidget {
   const _GateSelectorPanel({
     required this.task,
@@ -1146,8 +1434,12 @@ class _PrimaryActions extends StatelessWidget {
   final VoidCallback onPhoto;
   final VoidCallback onWithdrawal;
 
-  String _timeText(int? millis) {
-    return millis == null ? '点击确认当前时间' : '已记录 ${formatHHmm(millis)}';
+  String _timeText(
+    int? millis, {
+    required String pendingText,
+    required String donePrefix,
+  }) {
+    return millis == null ? pendingText : '$donePrefix ${formatHHmm(millis)}';
   }
 
   @override
@@ -1174,7 +1466,11 @@ class _PrimaryActions extends StatelessWidget {
               child: MinecraftButton(
                 key: const Key('action-notification'),
                 title: '通知时间',
-                subtitle: _timeText(task.notifiedAtMillis),
+                subtitle: _timeText(
+                  task.notifiedAtMillis,
+                  pendingText: '① 点击记录当前时间',
+                  donePrefix: '① 已记录',
+                ),
                 icon: Icons.notifications_active_rounded,
                 height: 98,
                 color: MinecraftColors.cyan,
@@ -1188,7 +1484,11 @@ class _PrimaryActions extends StatelessWidget {
               child: MinecraftButton(
                 key: const Key('action-arrival'),
                 title: '到岗时间',
-                subtitle: _timeText(task.arrivedAtMillis),
+                subtitle: _timeText(
+                  task.arrivedAtMillis,
+                  pendingText: task.notifiedAtMillis == null ? '② 等待记录通知' : '② 确认后自动复制短句',
+                  donePrefix: '② 已记录',
+                ),
                 icon: Icons.location_on_rounded,
                 height: 98,
                 color: MinecraftColors.grass,
@@ -1203,10 +1503,10 @@ class _PrimaryActions extends StatelessWidget {
                 key: const Key('action-photo'),
                 title: '拍签单识别',
                 subtitle: pickingPhoto
-                    ? '正在获取照片'
+                    ? '③ 正在获取照片'
                     : recognizing
-                    ? '正在识别，可继续记时'
-                    : '相机 / 相册 · 先存本地',
+                    ? '③ 正在离线识别'
+                    : '③ 相机 / 相册 · 离线识别',
                 icon: Icons.document_scanner_rounded,
                 height: 98,
                 color: const Color(0xFFA66D27),
@@ -1221,8 +1521,10 @@ class _PrimaryActions extends StatelessWidget {
                 key: const Key('action-withdrawal'),
                 title: '撤岗时间',
                 subtitle: task.isWithdrawn
-                    ? '已记录 ${formatHHmm(task.withdrawAtMillis!)}'
-                    : '自动计算检查完毕时间',
+                    ? '④ 已记录 ${formatHHmm(task.withdrawAtMillis!)}'
+                    : task.startCheckAtMillis == null
+                    ? '④ 等待记录到岗'
+                    : '④ 撤岗后自动减 2 分钟',
                 icon: Icons.logout_rounded,
                 height: 98,
                 color: MinecraftColors.danger,

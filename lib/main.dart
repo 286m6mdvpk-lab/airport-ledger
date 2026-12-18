@@ -11,11 +11,9 @@ import 'services/gate_preference_service.dart';
 import 'services/offline_vision_engine.dart';
 import 'services/photo_storage.dart';
 import 'services/recognition_preferences.dart';
-import 'services/recognition_router.dart';
 import 'services/reminder_service.dart';
 import 'services/settings_service.dart';
 import 'services/sound_effect_service.dart';
-import 'services/vision_api.dart';
 import 'theme/minecraft_theme.dart';
 import 'view_models/task_view_model.dart';
 
@@ -25,18 +23,11 @@ Future<void> main() async {
   final Future<void> soundReady = SoundEffectService.instance.initialize();
   final ReminderService reminderService = ReminderService();
   await reminderService.initialize();
-  final SettingsService settingsService = SettingsService();
-  const RecognitionPreferenceStore recognitionPreferences = SharedPreferencesRecognitionStore();
   final OfflineVisionEngine offlineEngine = OfflineVisionEngine();
-  final RecognitionRouter recognitionRouter = RecognitionRouter(
-    cloudEngine: VisionApi(configProvider: settingsService.loadConfig),
-    offlineEngine: offlineEngine,
-    modeProvider: recognitionPreferences.loadMode,
-  );
 
   final TaskViewModel viewModel = TaskViewModel(
     taskDao: TaskDao(),
-    visionApi: recognitionRouter,
+    visionApi: offlineEngine,
     reminderService: reminderService,
     photoStorage: PhotoStorage(),
     clipboardWriter: const SystemClipboardWriter(),
@@ -52,8 +43,6 @@ Future<void> main() async {
   runApp(
     AirportLedgerApp(
       viewModel: viewModel,
-      settingsService: settingsService,
-      recognitionPreferences: recognitionPreferences,
       offlineModelAvailable: offlineEngine.isModelAvailable,
     ),
   );

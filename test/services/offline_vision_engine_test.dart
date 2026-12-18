@@ -1,109 +1,244 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:airport_ledger/models/task.dart';
+import 'package:airport_ledger/services/form_ocr_parser.dart';
 import 'package:airport_ledger/services/offline_vision_engine.dart';
-import 'package:flutter/services.dart';
+import 'package:airport_ledger/services/paddle_ocr_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+
+List<OfflineOcrRegion> sampleRegions() {
+  return <OfflineOcrRegion>[
+    OfflineOcrRegion(
+      text: '南方航空',
+      confidence: 0.82,
+      points: const <Offset>[Offset(2, 2)],
+    ),
+    OfflineOcrRegion(
+      text: '2026,12.7CZ8985B-32FX',
+      confidence: 0.86,
+      points: const <Offset>[Offset(2, 4)],
+    ),
+    OfflineOcrRegion(
+      text: '3+142',
+      confidence: 0.85,
+      points: const <Offset>[Offset(8, 4)],
+    ),
+    OfflineOcrRegion(
+      text: '542',
+      confidence: 0.95,
+      points: const <Offset>[Offset(5, 4)],
+    ),
+    OfflineOcrRegion(
+      text: '葛慧',
+      confidence: 0.91,
+      points: const <Offset>[Offset(4, 8)],
+    ),
+  ];
+}
+
+class _BackendFake implements OfflineOcrBackend {
+  _BackendFake({
+    this.results = const <List<OfflineOcrRegion>>[],
+    this.initializeError,
+    this.hang = false,
+  });
+
+  final List<List<OfflineOcrRegion>> results;
+  final Object? initializeError;
+  final bool hang;
+  int initializeCount = 0;
+  int recognizeCount = 0;
+
+  @override
+  Future<bool> isModelAvailable() async => true;
+
+  @override
+  Future<void> initialize() async {
+    initializeCount += 1;
+    if (initializeError != null) {
+      throw initializeError!;
+    }
+  }
+
+  @override
+  Future<List<OfflineOcrRegion>> recognize(
+    Uint8List imageBytes, {
+    int maxSideLen = 960,
+  }) {
+    recognizeCount += 1;
+    if (hang) {
+      return Completer<List<OfflineOcrRegion>>().future;
+    }
+    if (results.isEmpty) {
+      return Future<List<OfflineOcrRegion>>.value(
+        const <OfflineOcrRegion>[],
+      );
+    }
+    final int index = (recognizeCount - 1).clamp(0, results.length - 1);
+    return Future<List<OfflineOcrRegion>>.value(results[index]);
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+Future<File> createImage(Directory directory) async {
+  final img.Image image = img.Image(width: 40, height: 60);
+  img.fill(image, color: img.ColorRgb8(220, 230, 240));
+  final File file = File('${directory.path}/form.jpg');
+  await file.writeAsBytes(img.encodeJpg(image));
+  return file;
+}
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
-  test('parses and normalizes the exact 11 fields from the local channel', () async {
+  test('recognizes bundled PP-OCRv5 text into normalized task fields', () async {
     final Directory directory = await Directory.systemTemp.createTemp(
       'offline_engine_',
     );
     addTearDown(() => directory.delete(recursive: true));
-    final File image = File('${directory.path}/form.jpg');
-    await image.writeAsBytes(<int>[1, 2, 3]);
-    const MethodChannel channel = MethodChannel('offline_test_success');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (MethodCall call) async {
-        if (call.method == 'isModelAvailable') {
-          return true;
-        }
-        return <String, dynamic>{
-          'fields': <String, dynamic>{
-            'airline': '南方航空',
-            'flightDate': '2026/1/7',
-            'flightNo': 'cz1234',
-            'aircraftNo': 'b5678',
-            'gate': '562A',
-            'baggageCount': 3,
-            'staffCount': 2,
-            'securityStaff': <String>['张三', '李四'],
-            'groundStaff': '',
-            'carrierRep': '葛慧',
-            'remark': '',
-          },
-          'confidence': 0.93,
-          'minimumConfidence': 0.81,
-        };
-      },
+    final File image = await createImage(directory);
+    final _BackendFake backend = _BackendFake(
+      results: <List<OfflineOcrRegion>>[sampleRegions()],
     );
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
-    );
-    final OfflineVisionEngine engine = OfflineVisionEngine(channel: channel);
-    addTearDown(engine.close);
+    final OfflineVisionEngine engine = OfflineVisionEngine(backend: backend);
 
-    expect(await engine.isModelAvailable(), isTrue);
     final result = await engine.recognizeImage(image.path);
 
     expect(result.isRecognized, isTrue);
     expect(result.provider, 'offline');
-    expect(result.confidence, 0.93);
-    expect(result.minimumConfidence, 0.81);
-    expect(result.fields.flightDate, '2026.01.07');
-    expect(result.fields.flightNo, 'CZ1234');
-    expect(result.fields.aircraftNo, 'B-5678');
-    expect(result.fields.securityStaff, <String>['张三', '李四']);
+    expect(result.fields.airline, '南方航空');
+    expect(result.fields.flightDate, '2026.12.07');
+    expect(result.fields.flightNo, 'CZ8985');
+    expect(result.fields.aircraftNo, 'B-32FX');
+    expect(result.fields.gate, '542');
+    expect(result.fields.baggageCount, 4);
+    expect(result.fields.staffCount, 2);
+    expect(result.fields.carrierRep, '葛慧');
+    expect(backend.initializeCount, 1);
+    engine.close();
   });
 
-  test('missing native model returns pending instead of throwing', () async {
+  test('retries rotated photos when the first orientation has no fields', () async {
+    final Directory directory = await Directory.systemTemp.createTemp(
+      'offline_engine_rotate_',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final File image = await createImage(directory);
+    final _BackendFake backend = _BackendFake(
+      results: <List<OfflineOcrRegion>>[
+        const <OfflineOcrRegion>[],
+        sampleRegions(),
+      ],
+    );
+    final OfflineVisionEngine engine = OfflineVisionEngine(backend: backend);
+
+    final result = await engine.recognizeImage(image.path);
+
+    expect(result.isRecognized, isTrue);
+    expect(result.fields.flightNo, 'CZ8985');
+    expect(backend.recognizeCount, 2);
+    engine.close();
+  });
+
+  test('missing model or invalid image returns pending without throwing', () async {
     final Directory directory = await Directory.systemTemp.createTemp(
       'offline_engine_missing_',
     );
     addTearDown(() => directory.delete(recursive: true));
-    final File image = File('${directory.path}/form.jpg');
-    await image.writeAsBytes(<int>[1, 2, 3]);
-    const MethodChannel channel = MethodChannel('offline_test_missing');
-    final OfflineVisionEngine engine = OfflineVisionEngine(channel: channel);
-    addTearDown(engine.close);
+    final File image = await createImage(directory);
+    final OfflineVisionEngine engine = OfflineVisionEngine(
+      backend: _BackendFake(
+        initializeError: const OfflineOcrException('内置 PP-OCRv5 模型资源缺失'),
+      ),
+    );
 
-    expect(await engine.isModelAvailable(), isFalse);
     final result = await engine.recognizeImage(image.path);
 
     expect(result.recognitionStatus, RecognitionStatus.pending);
-    expect(result.message, contains('尚未打包'));
+    expect(result.message, contains('内置 PP-OCRv5 模型资源缺失'));
+    expect(result.provider, 'offline');
   });
 
-  test('offline inference respects the timeout and returns pending', () async {
+  test('normalizes common PP-OCRv5 confusions in a Shenzhen sign form', () {
+    final List<OfflineOcrRegion> regions = <OfflineOcrRegion>[
+      OfflineOcrRegion(
+        text: '澤圳航空',
+        confidence: 0.82,
+        points: const <Offset>[Offset(2, 2)],
+      ),
+      OfflineOcrRegion(
+        text: '2206.12.7249927',
+        confidence: 0.83,
+        points: const <Offset>[Offset(2, 4)],
+      ),
+      OfflineOcrRegion(
+        text: '8-5629 5668',
+        confidence: 0.92,
+        points: const <Offset>[Offset(2, 5)],
+      ),
+      OfflineOcrRegion(
+        text: '服务行李',
+        confidence: 0.96,
+        points: const <Offset>[Offset(3, 3)],
+      ),
+      OfflineOcrRegion(
+        text: '保障人员人数',
+        confidence: 0.96,
+        points: const <Offset>[Offset(7, 3)],
+      ),
+      OfflineOcrRegion(
+        text: '2',
+        confidence: 0.94,
+        points: const <Offset>[Offset(3, 6)],
+      ),
+      OfflineOcrRegion(
+        text: '2',
+        confidence: 0.91,
+        points: const <Offset>[Offset(7, 6)],
+      ),
+      OfflineOcrRegion(
+        text: '李波',
+        confidence: 0.76,
+        points: const <Offset>[Offset(3, 8)],
+      ),
+      OfflineOcrRegion(
+        text: '楚治工',
+        confidence: 0.61,
+        points: const <Offset>[Offset(5, 8)],
+      ),
+      OfflineOcrRegion(
+        text: '张权',
+        confidence: 0.91,
+        points: const <Offset>[Offset(6, 9)],
+      ),
+    ];
+
+    final FormOcrParseResult result = const FormOcrParser().parse(regions);
+
+    expect(result.fields.airline, '深圳航空');
+    expect(result.fields.flightDate, '2026.12.07');
+    expect(result.fields.flightNo, 'ZH9927');
+    expect(result.fields.aircraftNo, 'B-5629');
+    expect(result.fields.gate, '566B');
+    expect(result.fields.baggageCount, 2);
+    expect(result.fields.staffCount, 2);
+    expect(result.fields.securityStaff, <String>['李波', '楚浩天']);
+    expect(result.fields.carrierRep, '张权');
+  });
+
+  test('offline inference times out without blocking the ledger flow', () async {
     final Directory directory = await Directory.systemTemp.createTemp(
       'offline_engine_timeout_',
     );
     addTearDown(() => directory.delete(recursive: true));
-    final File image = File('${directory.path}/form.jpg');
-    await image.writeAsBytes(<int>[1, 2, 3]);
-    const MethodChannel channel = MethodChannel('offline_test_timeout');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      channel,
-      (MethodCall call) async {
-        await Completer<void>().future;
-        return null;
-      },
-    );
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
-    );
+    final File image = await createImage(directory);
     final OfflineVisionEngine engine = OfflineVisionEngine(
-      channel: channel,
+      backend: _BackendFake(hang: true),
       timeout: const Duration(milliseconds: 20),
     );
-    addTearDown(engine.close);
 
     final result = await engine.recognizeImage(image.path);
 

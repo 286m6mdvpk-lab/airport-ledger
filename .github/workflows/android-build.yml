@@ -18,7 +18,7 @@ jobs:
   android-release:
     name: Test and build Android release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -29,6 +29,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Install Android native build prerequisites
+        run: |
+          ANDROID_CLI="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/android"
+          if [ -x "${ANDROID_CLI}" ]; then
+            yes | "${ANDROID_CLI}" sdk install "ndk/27.3.13750724"
+            yes | "${ANDROID_CLI}" sdk install "ndk/28.2.13676358"
+          else
+            yes | sdkmanager --install "ndk;27.3.13750724" "ndk;28.2.13676358"
+          fi
 
       - name: Set up Flutter stable
         uses: subosito/flutter-action@v2
@@ -51,6 +61,7 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           flutter build apk --release \
+            --target-platform=android-arm64 \
             --build-name="${BUILD_NAME}" \
             --build-number="${BUILD_NUMBER}"
 

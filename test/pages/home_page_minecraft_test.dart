@@ -88,6 +88,11 @@ void main() {
     expect(find.text('到岗时间'), findsOneWidget);
     expect(find.text('拍签单识别'), findsOneWidget);
     expect(find.text('撤岗时间'), findsOneWidget);
+    expect(find.byKey(const Key('current-step-primary')), findsOneWidget);
+    expect(find.text('拍摄或选择签单'), findsOneWidget);
+    expect(find.textContaining('① 已记录'), findsOneWidget);
+    expect(find.textContaining('② 已记录'), findsOneWidget);
+    expect(find.textContaining('③ 相机 / 相册'), findsOneWidget);
     expect(find.byKey(const Key('gate-step-minus10')), findsOneWidget);
     expect(find.byKey(const Key('gate-step-minus1')), findsOneWidget);
     expect(find.byKey(const Key('gate-step-plus1')), findsOneWidget);

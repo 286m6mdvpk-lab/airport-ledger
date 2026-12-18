@@ -18,7 +18,7 @@ jobs:
   ios-unsigned:
     name: Test and build unsigned iOS IPA
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
