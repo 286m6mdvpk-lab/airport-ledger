@@ -1,0 +1,451 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
+
+import '../models/task.dart';
+
+class VisionApiConfig {
+  const VisionApiConfig({
+    required this.endpoint,
+    required this.apiKey,
+    required this.model,
+  });
+
+  factory VisionApiConfig.fromEnvironment() {
+    return const VisionApiConfig(
+      endpoint: String.fromEnvironment('VISION_API_URL'),
+      apiKey: String.fromEnvironment('VISION_API_KEY'),
+      model: String.fromEnvironment('VISION_MODEL'),
+    );
+  }
+
+  final String endpoint;
+  final String apiKey;
+  final String model;
+
+  bool get isConfigured =>
+      endpoint.trim().isNotEmpty && apiKey.trim().isNotEmpty && model.trim().isNotEmpty;
+}
+
+class VisionApiException implements Exception {
+  const VisionApiException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Manual JSON model for the exact 11 fields requested from the vision model.
+class VisionRecognition {
+  const VisionRecognition({
+    required this.airline,
+    required this.flightDate,
+    required this.flightNo,
+    required this.aircraftNo,
+    required this.gate,
+    required this.baggageCount,
+    required this.staffCount,
+    required this.securityStaff,
+    required this.groundStaff,
+    required this.carrierRep,
+    required this.remark,
+  });
+
+  factory VisionRecognition.fromJson(Map<String, dynamic> json) {
+    return VisionRecognition(
+      airline: _asString(json['airline']).trim(),
+      flightDate: _asString(json['flightDate']).trim(),
+      flightNo: _asString(json['flightNo']).trim(),
+      aircraftNo: _asString(json['aircraftNo']).trim(),
+      gate: _asString(json['gate']).trim(),
+      baggageCount: _asInt(json['baggageCount']),
+      staffCount: _asInt(json['staffCount']),
+      securityStaff: _asStringList(json['securityStaff']),
+      groundStaff: _asString(json['groundStaff']).trim(),
+      carrierRep: _asString(json['carrierRep']).trim(),
+      remark: _asString(json['remark']).trim(),
+    );
+  }
+
+  final String airline;
+  final String flightDate;
+  final String flightNo;
+  final String aircraftNo;
+  final String gate;
+  final int baggageCount;
+  final int staffCount;
+  final List<String> securityStaff;
+  final String groundStaff;
+  final String carrierRep;
+  final String remark;
+
+  Map<String, dynamic> toJson() {
+    return <String, dynamic>{
+      'airline': airline,
+      'flightDate': flightDate,
+      'flightNo': flightNo,
+      'aircraftNo': aircraftNo,
+      'gate': gate,
+      'baggageCount': baggageCount,
+      'staffCount': staffCount,
+      'securityStaff': securityStaff,
+      'groundStaff': groundStaff,
+      'carrierRep': carrierRep,
+      'remark': remark,
+    };
+  }
+
+  /// Maps model JSON with the field rules defined by the airport-ledger skill.
+  TaskFields toTaskFields() {
+    return TaskFields(
+      airline: airline.trim(),
+      flightDate: normalizeFlightDate(flightDate),
+      flightNo: flightNo.trim().toUpperCase(),
+      aircraftNo: normalizeAircraftNo(aircraftNo),
+      gate: gate.trim(),
+      baggageCount: baggageCount,
+      staffCount: staffCount,
+      securityStaff: securityStaff,
+      groundStaff: groundStaff.trim(),
+      carrierRep: carrierRep.trim(),
+      remark: remark.trim(),
+    );
+  }
+}
+
+class VisionRecognitionResult {
+  const VisionRecognitionResult._({
+    required this.recognitionStatus,
+    required this.fields,
+    this.message,
+    this.provider,
+    this.confidence,
+    this.minimumConfidence,
+  });
+
+  factory VisionRecognitionResult.recognized(
+    TaskFields fields, {
+    String? provider,
+    double? confidence,
+    double? minimumConfidence,
+  }) {
+    return VisionRecognitionResult._(
+      recognitionStatus: RecognitionStatus.recognized,
+      fields: fields,
+      provider: provider,
+      confidence: confidence,
+      minimumConfidence: minimumConfidence,
+    );
+  }
+
+  factory VisionRecognitionResult.pending(
+    String message, {
+    String? provider,
+  }) {
+    return VisionRecognitionResult._(
+      recognitionStatus: RecognitionStatus.pending,
+      fields: const TaskFields(),
+      message: message,
+      provider: provider,
+    );
+  }
+
+  final RecognitionStatus recognitionStatus;
+  final TaskFields fields;
+  final String? message;
+  final String? provider;
+  final double? confidence;
+  final double? minimumConfidence;
+
+  bool get isRecognized => recognitionStatus == RecognitionStatus.recognized;
+}
+
+class VisionApi {
+  VisionApi({
+    http.Client? client,
+    VisionApiConfig? config,
+    Future<VisionApiConfig> Function()? configProvider,
+    this.timeout = const Duration(seconds: 8),
+    this.maxImageDimension = 1600,
+    this.jpegQuality = 82,
+  }) : _client = client ?? http.Client(),
+       _config = config,
+       _configProvider =
+           configProvider ??
+           (config == null ? () async => VisionApiConfig.fromEnvironment() : null);
+
+  static const String systemPrompt = '''
+你是一个只输出 JSON 的机场登机口行李安检签单识别器。
+只能返回一个合法的 JSON 对象，禁止 Markdown、代码块、解释或额外文字。
+JSON 必须且只能包含以下 11 个字段：
+{
+  "airline": "航空公司",
+  "flightDate": "航班日期，格式 YYYY.MM.DD",
+  "flightNo": "航班号，大写",
+  "aircraftNo": "机号，B- 开头，缺少横杠时补横杠",
+  "gate": "登机口",
+  "baggageCount": 0,
+  "staffCount": 0,
+  "securityStaff": ["安检检查人"],
+  "groundStaff": "服务方工作人员（地服代理），选填",
+  "carrierRep": "承运方",
+  "remark": "备注"
+}
+要求：
+1. baggageCount、staffCount 必须是 JSON 数字。
+2. securityStaff 必须是字符串数组；多人时拆成多个数组元素。
+3. flightNo 转大写；aircraftNo 转大写并以 B- 开头。
+4. 看不清或签单中没有的字段使用空字符串、空数组或 0，禁止猜测。
+''';
+
+  final http.Client _client;
+  final VisionApiConfig? _config;
+  final Future<VisionApiConfig> Function()? _configProvider;
+  final Duration timeout;
+  final int maxImageDimension;
+  final int jpegQuality;
+
+  /// Never throws to the UI. All failure paths return a pending result.
+  Future<VisionRecognitionResult> recognizeImage(String imagePath) async {
+    final VisionApiConfig config = _config ?? await _configProvider!();
+    if (!config.isConfigured) {
+      return VisionRecognitionResult.pending(
+        '未完成视觉模型设置，请到设置页填写接口地址、API Key 和 Model',
+      );
+    }
+    final File imageFile = File(imagePath);
+    if (!await imageFile.exists()) {
+      return VisionRecognitionResult.pending('本地签单照片不存在，请重新拍摄或选择');
+    }
+
+    try {
+      final Uint8List compressed = await compressImageFile(
+        imagePath,
+        maxDimension: maxImageDimension,
+        quality: jpegQuality,
+      );
+      final String base64Image = base64Encode(compressed);
+      final Map<String, dynamic> requestBody = <String, dynamic>{
+        'model': config.model,
+        'temperature': 0,
+        'messages': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'role': 'system',
+            'content': systemPrompt,
+          },
+          <String, dynamic>{
+            'role': 'user',
+            'content': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'type': 'text',
+                'text': '读取图片中的签单。严格按 system prompt 返回 JSON，不要输出其他内容。',
+              },
+              <String, dynamic>{
+                'type': 'image_url',
+                'image_url': <String, dynamic>{
+                  'url': 'data:image/jpeg;base64,$base64Image',
+                },
+              },
+            ],
+          },
+        ],
+      };
+      final http.Response response = await _client
+          .post(
+            Uri.parse(config.endpoint),
+            headers: <String, String>{
+              HttpHeaders.contentTypeHeader: 'application/json; charset=UTF-8',
+              HttpHeaders.acceptHeader: 'application/json',
+              HttpHeaders.authorizationHeader: 'Bearer ${config.apiKey.trim()}',
+            },
+            body: jsonEncode(requestBody),
+          )
+          .timeout(timeout);
+
+      if (response.statusCode != HttpStatus.ok && response.statusCode != HttpStatus.created) {
+        return VisionRecognitionResult.pending(
+          '视觉识别失败：HTTP ${response.statusCode}',
+        );
+      }
+      final Map<String, dynamic> responseJson = _decodeResponse(response.body);
+      final String content = _extractMessageContent(responseJson);
+      final VisionRecognition recognition = VisionRecognition.fromJson(
+        parseVisionJsonContent(content),
+      );
+      return VisionRecognitionResult.recognized(
+        recognition.toTaskFields(),
+      );
+    } on TimeoutException {
+      return VisionRecognitionResult.pending(
+        '视觉识别超时 8 秒，请稍后重试或手动填写',
+      );
+    } on SocketException {
+      return VisionRecognitionResult.pending(
+        '当前无网络，照片已保存在本地，可联网后重试',
+      );
+    } on FormatException {
+      return VisionRecognitionResult.pending(
+        '视觉模型未返回有效 JSON，请稍后重试或手动填写',
+      );
+    } on VisionApiException catch (error) {
+      return VisionRecognitionResult.pending(error.message);
+    } catch (_) {
+      return VisionRecognitionResult.pending(
+        '视觉识别暂时不可用，请稍后重试或手动填写',
+      );
+    }
+  }
+
+  void close() {
+    _client.close();
+  }
+
+  Map<String, dynamic> _decodeResponse(String body) {
+    final Object? decoded = jsonDecode(body);
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
+    }
+    if (decoded is Map<dynamic, dynamic>) {
+      return Map<String, dynamic>.from(decoded);
+    }
+    throw const FormatException('Response root is not an object');
+  }
+}
+
+/// Compresses an image in a background isolate before Base64 upload.
+Future<Uint8List> compressImageFile(
+  String imagePath, {
+  int maxDimension = 1600,
+  int quality = 82,
+}) {
+  return Isolate.run(
+    () => _compressImageSync(
+      imagePath,
+      maxDimension: maxDimension,
+      quality: quality,
+    ),
+  );
+}
+
+Uint8List _compressImageSync(
+  String imagePath, {
+  required int maxDimension,
+  required int quality,
+}) {
+  final Uint8List sourceBytes = File(imagePath).readAsBytesSync();
+  img.Image? decoded = img.decodeImage(sourceBytes);
+  if (decoded == null) {
+    throw const VisionApiException('本地照片无法解码');
+  }
+  decoded = img.bakeOrientation(decoded);
+  final int longestSide = decoded.width > decoded.height ? decoded.width : decoded.height;
+  if (longestSide > maxDimension) {
+    if (decoded.width >= decoded.height) {
+      decoded = img.copyResize(
+        decoded,
+        width: maxDimension,
+        interpolation: img.Interpolation.average,
+      );
+    } else {
+      decoded = img.copyResize(
+        decoded,
+        height: maxDimension,
+        interpolation: img.Interpolation.average,
+      );
+    }
+  }
+  return img.encodeJpg(decoded, quality: quality);
+}
+
+Map<String, dynamic> parseVisionJsonContent(String content) {
+  String value = content.trim();
+  if (value.startsWith('```')) {
+    value = value
+        .replaceFirst(RegExp(r'^```(?:json)?\s*'), '')
+        .replaceFirst(RegExp(r'\s*```$'), '')
+        .trim();
+  }
+  final int start = value.indexOf('{');
+  final int end = value.lastIndexOf('}');
+  if (start < 0 || end <= start) {
+    throw const FormatException('No JSON object found');
+  }
+  final Object? decoded = jsonDecode(value.substring(start, end + 1));
+  if (decoded is Map<String, dynamic>) {
+    return decoded;
+  }
+  if (decoded is Map<dynamic, dynamic>) {
+    return Map<String, dynamic>.from(decoded);
+  }
+  throw const FormatException('JSON root is not an object');
+}
+
+String _extractMessageContent(Map<String, dynamic> response) {
+  final Object? choices = response['choices'];
+  if (choices is List<dynamic> && choices.isNotEmpty) {
+    final Object? first = choices.first;
+    if (first is Map<dynamic, dynamic>) {
+      final Object? message = first['message'];
+      if (message is Map<dynamic, dynamic>) {
+        final Object? content = message['content'];
+        if (content is String && content.trim().isNotEmpty) {
+          return content;
+        }
+        if (content is List<dynamic>) {
+          final String joined = content
+              .whereType<Map<dynamic, dynamic>>()
+              .map((Map<dynamic, dynamic> item) => item['text']?.toString() ?? '')
+              .join();
+          if (joined.trim().isNotEmpty) {
+            return joined;
+          }
+        }
+      }
+    }
+  }
+  throw const VisionApiException('视觉模型响应中没有识别内容');
+}
+
+String _asString(Object? value) {
+  if (value == null) {
+    return '';
+  }
+  return value is String ? value : value.toString();
+}
+
+int _asInt(Object? value) {
+  if (value is int) {
+    return value;
+  }
+  if (value is num) {
+    return value.toInt();
+  }
+  if (value is String) {
+    final RegExpMatch? match = RegExp(r'-?\d+').firstMatch(value);
+    return int.tryParse(match?.group(0) ?? '') ?? 0;
+  }
+  return 0;
+}
+
+List<String> _asStringList(Object? value) {
+  if (value is List<dynamic>) {
+    return value
+        .map((Object? item) => _asString(item).trim())
+        .where((String item) => item.isNotEmpty)
+        .toList(growable: false);
+  }
+  if (value is String) {
+    return value
+        .split(RegExp(r'[、,，;；\n]+'))
+        .map((String item) => item.trim())
+        .where((String item) => item.isNotEmpty)
+        .toList(growable: false);
+  }
+  return const <String>[];
+}

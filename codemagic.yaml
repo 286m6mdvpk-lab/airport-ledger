@@ -1,0 +1,45 @@
+# Optional signed TestFlight workflow.
+# Configure the Apple Developer account and App Store Connect integration in
+# Codemagic UI. Never commit certificates, passwords, API keys, or p8 files.
+workflows:
+  ios-testflight:
+    name: iOS signed IPA and TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.airport.ledger
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Resolve Flutter packages
+        script: flutter pub get
+      - name: Static analysis
+        script: flutter analyze
+      - name: Flutter tests
+        script: flutter test
+      - name: Configure signing profiles
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          set -e
+          BUILD_NUMBER="${PROJECT_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
+          flutter build ipa --release \
+            --build-name="1.0.0" \
+            --build-number="${BUILD_NUMBER}" \
+            --export-method app-store
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
