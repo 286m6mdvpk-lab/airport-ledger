@@ -48,7 +48,7 @@ Flutter MethodChannel handler.
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE'                       => 'YES',
-    'CLANG_CXX_LANGUAGE_STANDARD'          => 'c++14',
+    'CLANG_CXX_LANGUAGE_STANDARD'          => 'c++17',
     'CLANG_CXX_LIBRARY'                    => 'libc++',
     'HEADER_SEARCH_PATHS'                  => [
       '"$(PODS_TARGET_SRCROOT)/Frameworks"',
