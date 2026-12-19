@@ -32,6 +32,11 @@ List<OfflineOcrRegion> sampleRegions() {
       points: const <Offset>[Offset(5, 4)],
     ),
     OfflineOcrRegion(
+      text: '承运方代表签字',
+      confidence: 0.95,
+      points: const <Offset>[Offset(4, 7)],
+    ),
+    OfflineOcrRegion(
       text: '葛慧',
       confidence: 0.91,
       points: const <Offset>[Offset(4, 8)],
@@ -200,14 +205,29 @@ void main() {
         points: const <Offset>[Offset(7, 6)],
       ),
       OfflineOcrRegion(
+        text: '服务方工作人员签字（安检）',
+        confidence: 0.98,
+        points: const <Offset>[Offset(3, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '（仅限地服公司代理航班）',
+        confidence: 0.98,
+        points: const <Offset>[Offset(9, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '承运方代表签字',
+        confidence: 0.98,
+        points: const <Offset>[Offset(6, 7)],
+      ),
+      OfflineOcrRegion(
         text: '李波',
         confidence: 0.76,
         points: const <Offset>[Offset(3, 8)],
       ),
       OfflineOcrRegion(
-        text: '楚治工',
+        text: '楚浩天',
         confidence: 0.61,
-        points: const <Offset>[Offset(5, 8)],
+        points: const <Offset>[Offset(3, 9)],
       ),
       OfflineOcrRegion(
         text: '张权',
@@ -227,6 +247,146 @@ void main() {
     expect(result.fields.staffCount, 2);
     expect(result.fields.securityStaff, <String>['李波', '楚浩天']);
     expect(result.fields.carrierRep, '张权');
+    expect(result.fields.groundStaff, '');
+  });
+
+  test('blank count cells return null and names never borrow another field', () {
+    final List<OfflineOcrRegion> regions = <OfflineOcrRegion>[
+      OfflineOcrRegion(
+        text: '深圳航空',
+        confidence: 0.95,
+        points: const <Offset>[Offset(2, 2)],
+      ),
+      OfflineOcrRegion(
+        text: '服务行李',
+        confidence: 0.95,
+        points: const <Offset>[Offset(3, 3)],
+      ),
+      OfflineOcrRegion(
+        text: '保障人员人数',
+        confidence: 0.95,
+        points: const <Offset>[Offset(7, 3)],
+      ),
+      OfflineOcrRegion(
+        text: '服务方工作人员签字（安检）',
+        confidence: 0.98,
+        points: const <Offset>[Offset(3, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '（仅限地服公司代理航班）',
+        confidence: 0.98,
+        points: const <Offset>[Offset(9, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '承运方代表签字',
+        confidence: 0.98,
+        points: const <Offset>[Offset(6, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '黄冠智',
+        confidence: 0.88,
+        points: const <Offset>[Offset(3, 8)],
+      ),
+      OfflineOcrRegion(
+        text: '楚浩天',
+        confidence: 0.88,
+        points: const <Offset>[Offset(3, 9)],
+      ),
+      OfflineOcrRegion(
+        text: '刘康林',
+        confidence: 0.88,
+        points: const <Offset>[Offset(6, 8)],
+      ),
+    ];
+
+    final FormOcrParseResult result = const FormOcrParser().parse(regions);
+    expect(result.fields.baggageCount, isNull);
+    expect(result.fields.staffCount, isNull);
+    expect(result.fields.securityStaff, <String>['黄冠智', '楚浩天']);
+    expect(result.fields.carrierRep, '刘康林');
+    expect(result.fields.groundStaff, '');
+  });
+
+  test('regression deep-airline form binds security and carrier independently', () {
+    final List<OfflineOcrRegion> regions = <OfflineOcrRegion>[
+      OfflineOcrRegion(
+        text: '深圳航空',
+        confidence: 0.96,
+        points: const <Offset>[Offset(2, 2)],
+      ),
+      OfflineOcrRegion(
+        text: '2026.12.19ZH9521B-5778',
+        confidence: 0.94,
+        points: const <Offset>[Offset(2, 3)],
+      ),
+      OfflineOcrRegion(
+        text: '544',
+        confidence: 0.96,
+        points: const <Offset>[Offset(4, 4)],
+      ),
+      OfflineOcrRegion(
+        text: '服务行李',
+        confidence: 0.98,
+        points: const <Offset>[Offset(3, 3)],
+      ),
+      OfflineOcrRegion(
+        text: '保障人员人数',
+        confidence: 0.98,
+        points: const <Offset>[Offset(8, 3)],
+      ),
+      OfflineOcrRegion(
+        text: '2',
+        confidence: 0.97,
+        points: const <Offset>[Offset(3, 5)],
+      ),
+      OfflineOcrRegion(
+        text: '2',
+        confidence: 0.97,
+        points: const <Offset>[Offset(8, 5)],
+      ),
+      OfflineOcrRegion(
+        text: '服务方工作人员签字（安检）',
+        confidence: 0.99,
+        points: const <Offset>[Offset(3, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '（仅限地服公司代理航班）',
+        confidence: 0.99,
+        points: const <Offset>[Offset(10, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '承运方代表签字',
+        confidence: 0.99,
+        points: const <Offset>[Offset(7, 7)],
+      ),
+      OfflineOcrRegion(
+        text: '黄冠智',
+        confidence: 0.92,
+        points: const <Offset>[Offset(3, 8)],
+      ),
+      OfflineOcrRegion(
+        text: '楚浩天',
+        confidence: 0.91,
+        points: const <Offset>[Offset(3, 9)],
+      ),
+      OfflineOcrRegion(
+        text: '刘康林',
+        confidence: 0.93,
+        points: const <Offset>[Offset(7, 8)],
+      ),
+    ];
+
+    final FormOcrParseResult result = const FormOcrParser().parse(regions);
+    expect(result.fields.airline, '深圳航空');
+    expect(result.fields.flightDate, '2026.12.19');
+    expect(result.fields.flightNo, 'ZH9521');
+    expect(result.fields.aircraftNo, 'B-5778');
+    expect(result.fields.gate, '544');
+    expect(result.fields.baggageCount, 2);
+    expect(result.fields.staffCount, 2);
+    expect(result.fields.securityStaff, <String>['黄冠智', '楚浩天']);
+    expect(result.fields.carrierRep, '刘康林');
+    expect(result.fields.groundStaff, '');
   });
 
   test('offline inference times out without blocking the ledger flow', () async {

@@ -1,20 +1,21 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
-import '../services/recognition_preferences.dart';
-import '../services/settings_service.dart';
+import '../models/task.dart';
 import '../services/sound_effect_service.dart';
-import '../theme/minecraft_theme.dart';
+import '../theme/app_themes.dart';
+import '../view_models/task_view_model.dart';
+import '../widgets/top_toast.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     super.key,
-    this.settingsService,
-    this.recognitionPreferences,
+    required this.viewModel,
     this.offlineModelAvailable,
   });
 
-  final VisionSettingsStore? settingsService;
-  final RecognitionPreferenceStore? recognitionPreferences;
+  final TaskViewModel viewModel;
   final Future<bool> Function()? offlineModelAvailable;
 
   @override
@@ -22,9 +23,8 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  bool _modelAvailable = true;
   bool _loading = true;
-  bool _modelAvailable = false;
-  bool _soundEnabled = SoundEffectService.instance.enabled;
 
   @override
   void initState() {
@@ -33,242 +33,353 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _load() async {
+    bool available = true;
     try {
-      _modelAvailable = widget.offlineModelAvailable == null
+      available = widget.offlineModelAvailable == null
           ? true
           : await widget.offlineModelAvailable!();
     } catch (_) {
-      _modelAvailable = false;
-    } finally {
-      if (mounted) {
-        setState(() => _loading = false);
-      }
+      available = false;
+    }
+    if (mounted) {
+      setState(() {
+        _modelAvailable = available;
+        _loading = false;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppThemeSpec spec = AppThemeScope.of(context);
+    final ThemeController? controller = AppThemeScope.controllerOf(context);
     return Scaffold(
-      body: MinecraftBackdrop(
-        child: SafeArea(
-          child: Column(
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-                child: Row(
-                  children: <Widget>[
-                    SizedBox(
-                      width: 70,
-                      height: 48,
-                      child: MinecraftButton(
-                        title: '返回',
-                        compact: true,
-                        height: 48,
-                        color: MinecraftColors.stoneDark,
-                        soundEffect: UiSoundEffect.woodDig,
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        '识别与运行设置',
-                        style:
-                            pixelText(
-                              size: 20,
-                              color: MinecraftColors.white,
-                            ).copyWith(
-                              shadows: const <Shadow>[
-                                Shadow(
-                                  color: Color(0x99000000),
-                                  offset: Offset(2, 2),
-                                ),
-                              ],
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(title: const Text('设置与诊断')),
+      body: ThemeBackdrop(
+        spec: spec,
+        scene: ThemeScene.world,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+                children: <Widget>[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          PixelPanel(
-                            fill: const Color(0xFFE4F4D8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                Row(
-                                  children: <Widget>[
-                                    Container(
-                                      width: 42,
-                                      height: 42,
-                                      decoration: BoxDecoration(
-                                        color: MinecraftColors.cyan,
-                                        border: Border.all(
-                                          color: MinecraftColors.border,
-                                          width: 3,
-                                        ),
-                                      ),
-                                      child: const Icon(
-                                        Icons.memory_rounded,
-                                        color: MinecraftColors.white,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: <Widget>[
-                                          Text(
-                                            '内置识别引擎',
-                                            style: pixelText(size: 17),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            'PP-OCRv5 Mobile · 完全离线',
-                                            style: pixelText(
-                                              size: 10.5,
-                                              color: MinecraftColors.textSoft,
-                                              weight: FontWeight.w600,
+                          const Text(
+                            '应用内主题外观',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '仅改变应用内视觉，不改变桌面图标/启动页',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: spec.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          LayoutBuilder(
+                            builder:
+                                (
+                                  BuildContext context,
+                                  BoxConstraints constraints,
+                                ) {
+                                  final int columns = constraints.maxWidth >= 600
+                                      ? 5
+                                      : constraints.maxWidth >= 330
+                                      ? 2
+                                      : 1;
+                                  const double spacing = 8;
+                                  final double width =
+                                      (constraints.maxWidth - spacing * (columns - 1)) / columns;
+                                  return Wrap(
+                                    spacing: spacing,
+                                    runSpacing: spacing,
+                                    children: AppThemeSpec.all
+                                        .map((
+                                          AppThemeSpec theme,
+                                        ) {
+                                          return SizedBox(
+                                            width: width,
+                                            child: _ThemeChoiceCard(
+                                              theme: theme,
+                                              selected: controller?.themeId == theme.id,
+                                              onTap: () => _selectTheme(theme.id),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _modelAvailable
-                                            ? MinecraftColors.grass
-                                            : MinecraftColors.danger,
-                                        border: Border.all(
-                                          color: MinecraftColors.border,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        _modelAvailable ? '已就绪' : '资源缺失',
-                                        style: pixelText(
-                                          size: 10,
-                                          color: MinecraftColors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                const _InfoRow(
-                                  icon: Icons.wifi_off_rounded,
-                                  text: '飞行模式可用，不请求网络',
-                                ),
-                                const _InfoRow(
-                                  icon: Icons.key_off_rounded,
-                                  text: '无需 API Key、URL 或登录',
-                                ),
-                                const _InfoRow(
-                                  icon: Icons.lock_outline_rounded,
-                                  text: '签单照片只在本机处理',
-                                ),
-                                const _InfoRow(
-                                  icon: Icons.edit_note_rounded,
-                                  text: '识别结果会自动进入可编辑表单',
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          PixelPanel(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                Text('现场体验', style: pixelText(size: 17)),
-                                const SizedBox(height: 8),
-                                MinecraftButton(
-                                  title: _soundEnabled ? '按键音效：开启' : '按键音效：关闭',
-                                  subtitle: '方块挖掘与开箱风格',
-                                  icon: _soundEnabled
-                                      ? Icons.volume_up_rounded
-                                      : Icons.volume_off_rounded,
-                                  height: 68,
-                                  compact: true,
-                                  color: _soundEnabled
-                                      ? MinecraftColors.grass
-                                      : MinecraftColors.stone,
-                                  soundEffect: UiSoundEffect.woodDig,
-                                  onPressed: () {
-                                    final bool next = !_soundEnabled;
-                                    SoundEffectService.instance.setEnabled(next);
-                                    setState(() => _soundEnabled = next);
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          PixelPanel(
-                            fill: MinecraftColors.panelAlt,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
-                                Text('识别质量说明', style: pixelText(size: 15)),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '数字、航班号、机号和登机口由 PP-OCRv5 识别后再按业务规则校验；连笔姓名可能识别不准，请务必在提交前人工核对。',
-                                  style: pixelText(
-                                    size: 10.5,
-                                    height: 1.45,
-                                    color: MinecraftColors.textSoft,
-                                    weight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
+                                          );
+                                        })
+                                        .toList(growable: false),
+                                  );
+                                },
                           ),
                         ],
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        children: <Widget>[
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.memory),
+                            title: const Text(
+                              '内置 PP-OCRv5 Mobile',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            subtitle: const Text('完全离线，无需 API Key'),
+                            trailing: Chip(
+                              label: Text(_modelAvailable ? '已就绪' : '资源缺失'),
+                              backgroundColor: _modelAvailable
+                                  ? const Color(0xFFE8F5E9)
+                                  : const Color(0xFFFFEBEE),
+                            ),
+                          ),
+                          const Divider(),
+                          SwitchListTile(
+                            key: const Key('arrival-reminder-switch'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('到岗后 2 分钟提醒'),
+                            subtitle: const Text('默认关闭，仅保存在本机'),
+                            value: widget.viewModel.arrivalReminderEnabled,
+                            onChanged: widget.viewModel.setReminderEnabled,
+                          ),
+                          const Divider(),
+                          SwitchListTile(
+                            key: const Key('sound-enabled-switch'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('操作音效'),
+                            subtitle: const Text('默认开启；切换主题会更换音色包'),
+                            value: SoundEffectService.instance.enabled,
+                            onChanged: _setSound,
+                          ),
+                          SwitchListTile(
+                            key: const Key('haptics-enabled-switch'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('轻震动反馈'),
+                            subtitle: const Text('与可用的操作音效同步'),
+                            value: SoundEffectService.instance.hapticsEnabled,
+                            onChanged: _setHaptics,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              const Expanded(
+                                child: Text(
+                                  '诊断日志',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _copyLogs,
+                                icon: const Icon(Icons.copy, size: 18),
+                                label: const Text('复制'),
+                              ),
+                              TextButton.icon(
+                                onPressed: _shareLogs,
+                                icon: const Icon(Icons.ios_share, size: 18),
+                                label: const Text('导出'),
+                              ),
+                            ],
+                          ),
+                          const Text(
+                            '只记录识别、保存、导出失败原因，不包含身份证号、聊天内容或照片。',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF607D8B),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (widget.viewModel.diagnosticLogs.isEmpty)
+                            const Text('暂无诊断记录')
+                          else
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 360),
+                              child: ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: widget.viewModel.diagnosticLogs.length,
+                                separatorBuilder: (BuildContext context, int index) =>
+                                    const Divider(height: 1),
+                                itemBuilder: (BuildContext context, int index) {
+                                  final DiagnosticLog log = widget.viewModel.diagnosticLogs[index];
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text(log.category),
+                                    subtitle: Text(log.message),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
+
+  Future<void> _copyLogs() async {
+    await Clipboard.setData(
+      ClipboardData(text: widget.viewModel.diagnosticLogText()),
+    );
+    if (mounted) {
+      TopToast.show(context, '诊断日志已复制');
+    }
+  }
+
+  Future<void> _shareLogs() async {
+    await SharePlus.instance.share(
+      ShareParams(
+        text: widget.viewModel.diagnosticLogText(),
+        subject: '现场安检台账诊断日志',
+      ),
+    );
+  }
+
+  Future<void> _selectTheme(AppThemeId id) async {
+    final ThemeController? controller = AppThemeScope.controllerOf(context);
+    if (controller == null) {
+      return;
+    }
+    await controller.setTheme(id);
+    await SoundEffectService.instance.loadTheme(
+      AppThemeSpec.fromId(id).assetId,
+    );
+    await SoundEffectService.instance.play(UiSoundEffect.themeSwitch);
+  }
+
+  Future<void> _setSound(bool value) async {
+    final ThemeController? controller = AppThemeScope.controllerOf(context);
+    await controller?.setSoundEnabled(value);
+    await SoundEffectService.instance.setEnabled(value);
+    if (value) {
+      SoundEffectService.instance.playUnawaited(UiSoundEffect.copySentence);
+    }
+  }
+
+  Future<void> _setHaptics(bool value) async {
+    final ThemeController? controller = AppThemeScope.controllerOf(context);
+    await controller?.setHapticsEnabled(value);
+    await SoundEffectService.instance.setHapticsEnabled(value);
+  }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.text,
+class _ThemeChoiceCard extends StatelessWidget {
+  const _ThemeChoiceCard({
+    required this.theme,
+    required this.selected,
+    required this.onTap,
   });
 
-  final IconData icon;
-  final String text;
+  final AppThemeSpec theme;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
-      child: Row(
-        children: <Widget>[
-          Icon(icon, size: 18, color: MinecraftColors.grassDark),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: pixelText(
-                size: 11,
-                weight: FontWeight.w700,
+    final Color foreground = ThemeData.estimateBrightnessForColor(theme.surface) == Brightness.dark
+        ? theme.text
+        : theme.text;
+    return InkWell(
+      key: ValueKey<String>('theme-${theme.id.name}'),
+      borderRadius: BorderRadius.circular(
+        theme.cardRadius > 18 ? 18 : theme.cardRadius,
+      ),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[theme.backgroundTop, theme.backgroundBottom],
+          ),
+          borderRadius: BorderRadius.circular(
+            theme.cardRadius > 18 ? 18 : theme.cardRadius,
+          ),
+          border: Border.all(
+            color: selected ? theme.primary : theme.border,
+            width: selected ? 3 : 2,
+          ),
+          boxShadow: selected
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: theme.primary.withValues(alpha: 0.28),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Text(
+                  theme.glyph,
+                  style: const TextStyle(fontSize: 22),
+                ),
+                const Spacer(),
+                if (selected)
+                  Icon(
+                    Icons.check_circle,
+                    color: theme.primary,
+                    size: 20,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              theme.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: foreground,
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                fontFamily: theme.id == AppThemeId.minecraft ? 'monospace' : null,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Text(
+              theme.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: 9.5,
+                height: 1.25,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

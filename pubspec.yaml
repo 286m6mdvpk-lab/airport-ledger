@@ -23,6 +23,8 @@ dependencies:
   timezone: ^0.11.2
   image: ^4.13.1
   share_plus: ^13.3.1
+  pdf: ^3.14.0
+  gal: ^3.0.2
   flutter_secure_storage: ^11.2.0
   shared_preferences: ^2.5.6
   audioplayers: ^6.8.1
@@ -39,4 +41,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/audio/
+    - assets/audio/rose/
+    - assets/audio/sanrio/
+    - assets/audio/spiderverse/
+    - assets/audio/elden/
+    - assets/audio/minecraft/
     - assets/models/

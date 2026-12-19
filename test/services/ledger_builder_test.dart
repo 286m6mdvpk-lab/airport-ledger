@@ -4,85 +4,130 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   int at(int hour, int minute) {
-    return DateTime(2026, 12, 16, hour, minute).millisecondsSinceEpoch;
+    return DateTime(2026, 12, 19, hour, minute).millisecondsSinceEpoch;
   }
 
-  LedgerTask buildCompleteTask() {
+  LedgerTask exampleTask({
+    String airline = '南方航空',
+    String groundStaff = '',
+    ServiceStaffMode mode = ServiceStaffMode.automatic,
+  }) {
     return LedgerTask(
-      id: 'task_1',
-      createdAtMillis: at(19, 50),
-      notifiedAtMillis: at(20, 5),
-      arrivedAtMillis: at(20, 10),
-      startCheckAtMillis: at(20, 12),
-      withdrawAtMillis: at(20, 32),
-      checkCompleteAtMillis: at(20, 30),
-      fields: const TaskFields(
-        gate: 'A12',
-        baggageCount: 3,
-        securityStaff: <String>['张三', '李四'],
-        groundStaff: '某地服',
-        flightNo: 'CZ1234',
-        aircraftNo: 'B-1234',
-        carrierRep: '南方航空',
+      id: 'sample',
+      notifyTime: at(12, 13),
+      arriveTime: at(12, 18),
+      startCheckTime: at(12, 22),
+      checkCompleteTime: at(12, 47),
+      leaveTime: at(12, 48),
+      fields: TaskFields(
+        airline: airline,
+        gate: '568A',
+        taskType: '溢出行李安检',
+        baggageCount: 7,
+        boxNote: '（其中一件婴儿车）',
+        securityStaff: const <String>['黄冠智', '王旭'],
+        flightNo: 'CZ3561',
+        aircraftNo: 'B-32GE',
+        carrierRep: '邱婷',
+        groundStaff: groundStaff,
+        checkResult: '检查出1个充电宝1个卷发棒已让旅客随身携带',
+        serviceStaffMode: mode,
       ),
     );
   }
 
   test('formats time as HHmm without colon', () {
-    expect(formatHHmm(at(20, 5)), '2005');
-    expect(formatHm(at(20, 5)), '20:05');
+    expect(formatHHmm(at(12, 13)), '1213');
+    expect(formatHm(at(12, 13)), '12:13');
   });
 
-  test('builds the fixed ledger template without changing punctuation', () {
-    final String text = LedgerBuilder.build(buildCompleteTask());
+  test('builds the required example exactly', () {
+    const String expected =
+        '2026年12月19日1213时接调度通知，前往568A登机口进行溢出行李安检，'
+        '1218时到达现场。1222时开始检查，共检查开箱7件（其中一件婴儿车），'
+        '检查出1个充电宝1个卷发棒已让旅客随身携带，1247时开箱检查完毕，'
+        '1248时撤岗。\n\n'
+        '检查人：黄冠智、王旭\n'
+        '航班号：CZ3561\n'
+        '机号：B-32GE\n'
+        '承运方：邱婷';
 
+    expect(LedgerBuilder.build(exampleTask()), expected);
+  });
+
+  test('deep and southern airlines hide service staff automatically', () {
     expect(
-      text,
-      '12月16日2005时接调度通知，前往A12进行溢出行李安检，'
-      '2010时到达现场。2012时开始检查，共检查开箱3件，'
-      '未检查出锂电池设备（含锂电池设备），2030时开箱检查完毕，'
-      '2032时撤岗\n'
-      '检查人：张三、李四\n'
-      '航班号：CZ1234\n'
-      '机号：B-1234\n'
-      '承运方：南方航空\n'
-      '服务方工作人员：张三、李四、某地服',
+      LedgerBuilder.build(
+        exampleTask(airline: '深圳航空', groundStaff: '不应出现'),
+      ),
+      isNot(contains('服务方：')),
     );
-  });
-
-  test('builds the exact arrival short sentence', () {
-    final LedgerTask task = LedgerTask.create().copyWith(
-      notifiedAtMillis: DateTime(2026, 12, 17, 5, 58).millisecondsSinceEpoch,
-      arrivedAtMillis: DateTime(2026, 12, 17, 6, 1).millisecondsSinceEpoch,
-      fields: const TaskFields(gate: '562'),
-    );
-
     expect(
-      LedgerBuilder.buildArrivalSentence(task),
-      '12月17日0558时接调度通知，前往562进行溢出行李安检，0601时到达现场。',
+      LedgerBuilder.build(
+        exampleTask(airline: '南方航空', groundStaff: '不应出现'),
+      ),
+      isNot(contains('服务方：')),
     );
   });
 
-  test('rejects withdrawal that leaves less than two minutes for checking', () {
-    final LedgerTask task = buildCompleteTask().copyWith(
-      withdrawAtMillis: at(20, 13),
-      checkCompleteAtMillis: at(20, 11),
+  test('other airlines include service staff only when value exists', () {
+    final String withoutValue = LedgerBuilder.build(
+      exampleTask(airline: '中国国际航空'),
     );
+    expect(withoutValue, isNot(contains('服务方：')));
 
-    final LedgerValidationResult result = LedgerBuilder.validate(task);
+    final String withValue = LedgerBuilder.build(
+      exampleTask(airline: '中国国际航空', groundStaff: '窦某'),
+    );
+    expect(withValue, endsWith('服务方：窦某'));
+  });
 
-    expect(result.isValid, isFalse);
+  test('manual service line override wins over airline defaults', () {
+    final String included = LedgerBuilder.build(
+      exampleTask(
+        airline: '深圳航空',
+        groundStaff: '',
+        mode: ServiceStaffMode.include,
+      ),
+    );
+    expect(included, endsWith('服务方：'));
+
+    final String excluded = LedgerBuilder.build(
+      exampleTask(
+        airline: '中国国际航空',
+        groundStaff: '窦某',
+        mode: ServiceStaffMode.exclude,
+      ),
+    );
+    expect(excluded, isNot(contains('服务方：')));
+  });
+
+  test('blank baggage count remains blank and never becomes zero', () {
+    final LedgerTask task = exampleTask().copyWith(
+      fields: exampleTask().fields.copyWith(baggageCount: null),
+    );
+    final String text = LedgerBuilder.build(task);
+    expect(text, contains('共检查开箱件（其中一件婴儿车）'));
+    expect(text, isNot(contains('共检查开箱0件')));
+  });
+
+  test('arrival sentence includes year and 登机口 exactly', () {
     expect(
-      result.errors,
-      contains('撤岗前 2 分钟必须不早于开始检查时间'),
+      LedgerBuilder.buildArrivalSentence(exampleTask()),
+      '2026年12月19日1213时接调度通知，前往568A登机口进行溢出行李安检，'
+      '1218时到达现场。',
     );
-    expect(() => LedgerBuilder.build(task), throwsA(isA<LedgerBuildException>()));
   });
 
-  test('preview uses placeholders without blocking incomplete tasks', () {
-    final String preview = LedgerBuilder.buildPreview(
-      LedgerTask.create(),
+  test('ledger date belongs to notification time across midnight', () {
+    final LedgerTask task = exampleTask().copyWith(
+      notifyTime: DateTime(2026, 12, 19, 23, 55).millisecondsSinceEpoch,
+      arriveTime: DateTime(2026, 12, 20, 0, 5).millisecondsSinceEpoch,
+      startCheckTime: DateTime(2026, 12, 20, 0, 7).millisecondsSinceEpoch,
+      checkCompleteTime: DateTime(2026, 12, 20, 0, 18).millisecondsSinceEpoch,
+      leaveTime: DateTime(2026, 12, 20, 0, 20).millisecondsSinceEpoch,
     );
-    expect(preview, contains('【待填】'));
+    expect(LedgerBuilder.build(task), startsWith('2026年12月19日2355时'));
+    expect(LedgerBuilder.build(task), contains('0005时到达现场'));
   });
 }

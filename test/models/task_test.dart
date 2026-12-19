@@ -36,6 +36,34 @@ void main() {
         <String>['张三', '李四', '王五', '赵六'],
       );
     });
+
+    test('blank numeric fields remain null and structured battery result is exact', () {
+      const TaskFields fields = TaskFields(
+        baggageCount: null,
+        staffCount: null,
+        batteryItems: <BatteryItem>[
+          BatteryItem(name: '充电宝'),
+          BatteryItem(name: '卷发棒'),
+        ],
+      );
+      expect(fields.baggageCount, isNull);
+      expect(fields.staffCount, isNull);
+      expect(
+        fields.batteryInspectionSentence,
+        '检查出1个充电宝1个卷发棒已让旅客随身携带',
+      );
+    });
+
+    test('airline change resets service staff decision to automatic', () {
+      const TaskFields fields = TaskFields(
+        airline: '深圳航空',
+        groundStaff: '窦某',
+        serviceStaffMode: ServiceStaffMode.include,
+      );
+      final TaskFields changed = fields.copyWith(airline: '中国国际航空');
+      expect(changed.serviceStaffMode, ServiceStaffMode.automatic);
+      expect(changed.includeServiceStaff, isTrue);
+    });
   });
 
   test('LedgerTask JSON round-trip preserves all task data', () {

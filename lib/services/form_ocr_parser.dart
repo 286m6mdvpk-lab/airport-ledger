@@ -30,36 +30,6 @@ class FormOcrParseResult {
 class FormOcrParser {
   const FormOcrParser();
 
-  static const Map<String, String> _flightPrefixAirline = <String, String>{
-    'ZH': '深圳航空',
-    'CZ': '南方航空',
-    'MU': '东方航空',
-    'CA': '中国国际航空',
-    'FM': '上海航空',
-    'HU': '海南航空',
-    'MF': '厦门航空',
-    'SC': '山东航空',
-    '3U': '四川航空',
-    'HO': '吉祥航空',
-    '9C': '春秋航空',
-    'JD': '首都航空',
-    'GS': '天津航空',
-    'EU': '成都航空',
-    'KY': '昆明航空',
-    'GJ': '长龙航空',
-    'G5': '华夏航空',
-    'PN': '西部航空',
-    '8L': '祥鹏航空',
-    'KN': '中国联合航空',
-    'FU': '福州航空',
-    'UQ': '乌鲁木齐航空',
-    'GX': '北部湾航空',
-    'DR': '瑞丽航空',
-    'QW': '青岛航空',
-    'DZ': '东海航空',
-    'A6': '湖南航空',
-  };
-
   static const List<String> _securityRoster = <String>[
     '黄冠智',
     '楚浩天',
@@ -115,11 +85,6 @@ class FormOcrParser {
     '陈斐',
   ];
 
-  static const Set<String> _noGroundStaffAirlines = <String>{
-    '深圳航空',
-    '南方航空',
-  };
-
   FormOcrParseResult parse(List<OfflineOcrRegion> regions) {
     final List<_OcrLine> lines = regions
         .where((OfflineOcrRegion region) => region.text.trim().isNotEmpty)
@@ -139,31 +104,29 @@ class FormOcrParser {
     final String compact = lines.map((_OcrLine line) => line.compact).join('\n');
     final String upper = compact.toUpperCase();
 
-    String airline = _parseAirline(upper);
+    final String airline = _parseAirline(upper);
     final _FlightMatch? flight = _parseFlightNumber(upper);
-    if (flight != null && airline.isEmpty) {
-      airline = _flightPrefixAirline[flight.prefix] ?? '';
-    }
     final String aircraftNo = _parseAircraftNo(upper);
     final String flightDate = _parseFlightDate(upper);
-    final String gate = _parseGate(upper);
-    final (int baggageCount, int staffCount, bool hasCountData) = _parseCounts(lines);
-    final List<String> securityStaff = _findNames(
+    final String gate = _parseGateFromLines(lines) ?? _parseGate(upper);
+    final (int? baggageCount, int? staffCount, bool hasCountData) = _parseCounts(lines);
+    final List<String> securityStaff = _findNamesForAnchor(
       lines,
       _securityRoster,
+      anchor: _NameAnchor.security,
       maxMatches: 4,
     );
-    final List<String> groundNames = _findNames(
+    final List<String> groundNames = _findNamesForAnchor(
       lines,
       _groundRoster,
+      anchor: _NameAnchor.ground,
       maxMatches: 1,
     );
-    final String groundStaff = _noGroundStaffAirlines.contains(airline) || groundNames.isEmpty
-        ? ''
-        : groundNames.first;
-    final List<String> carrierNames = _findNames(
+    final String groundStaff = groundNames.isEmpty ? '' : groundNames.first;
+    final List<String> carrierNames = _findNamesForAnchor(
       lines,
       _carrierRoster,
+      anchor: _NameAnchor.carrier,
       maxMatches: 1,
     );
     final String carrierRep = carrierNames.isEmpty ? '' : carrierNames.first;
@@ -327,7 +290,17 @@ class FormOcrParser {
     return '${match.group(1)}$suffix';
   }
 
-  (int, int, bool) _parseCounts(List<_OcrLine> lines) {
+  String? _parseGateFromLines(List<_OcrLine> lines) {
+    final RegExp exact = RegExp(r'^5\d{2}[AB8]?$');
+    for (final _OcrLine line in lines) {
+      if (exact.hasMatch(line.compact)) {
+        return _parseGate(line.compact);
+      }
+    }
+    return null;
+  }
+
+  (int?, int?, bool) _parseCounts(List<_OcrLine> lines) {
     for (final _OcrLine line in lines) {
       final String value = line.upper.replaceAll(' ', '');
       final RegExpMatch? arithmetic = RegExp(
@@ -352,15 +325,15 @@ class FormOcrParser {
         return (baggage, int.parse(second[second.length - 1]), true);
       }
       final int? staff = _numericBelowHeader(lines, '保障人员');
-      return (baggage, staff ?? 0, staff != null);
+      return (baggage, staff, true);
     }
 
     final int? baggage = _numericBelowHeader(lines, '服务行李');
     final int? staff = _numericBelowHeader(lines, '保障人员');
     if (baggage != null || staff != null) {
-      return (baggage ?? 0, staff ?? 0, true);
+      return (baggage, staff, true);
     }
-    return (0, 0, false);
+    return (null, null, false);
   }
 
   int? _numericBelowHeader(List<_OcrLine> lines, String keyword) {
@@ -404,29 +377,77 @@ class FormOcrParser {
     return int.tryParse(nearest.compact);
   }
 
-  List<String> _findNames(
+  List<String> _findNamesForAnchor(
     List<_OcrLine> lines,
     List<String> roster, {
+    required _NameAnchor anchor,
     required int maxMatches,
   }) {
+    final List<_OcrLine> anchors = lines
+        .where((_OcrLine line) {
+          return _anchorOf(line.compact) == anchor;
+        })
+        .toList(growable: false);
+    if (anchors.isEmpty) {
+      return const <String>[];
+    }
     final LinkedHashSet<String> found = LinkedHashSet<String>();
     for (final _OcrLine line in lines) {
       if (_containsPrintedLabel(line.compact)) {
         continue;
       }
+      String? exact;
       for (final String name in roster) {
-        if (line.compact.contains(name)) {
-          found.add(name);
-        } else if (line.compact.length <= name.length + 2 &&
-            _editDistance(line.compact, name) <= (name.length <= 2 ? 1 : 2)) {
-          found.add(name);
+        if (line.compact == name) {
+          exact = name;
+          break;
         }
+      }
+      if (exact == null) {
+        continue;
+      }
+      if (_nearestAnchor(line, lines) == anchor) {
+        found.add(exact);
         if (found.length >= maxMatches) {
           return found.toList(growable: false);
         }
       }
     }
     return found.toList(growable: false);
+  }
+
+  _NameAnchor? _nearestAnchor(_OcrLine line, List<_OcrLine> allLines) {
+    final List<_OcrLine> anchors = allLines
+        .where((_OcrLine item) => _anchorOf(item.compact) != null)
+        .toList(growable: false);
+    if (anchors.isEmpty) {
+      return null;
+    }
+    _OcrLine nearest = anchors.first;
+    double nearestDistance = double.infinity;
+    for (final _OcrLine anchor in anchors) {
+      final double dx = line.region.centerX - anchor.region.centerX;
+      final double dy = line.region.centerY - anchor.region.centerY;
+      final double distance = math.sqrt(dx * dx + dy * dy);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = anchor;
+      }
+    }
+    return _anchorOf(nearest.compact);
+  }
+
+  _NameAnchor? _anchorOf(String text) {
+    if (text.contains('仅限地服') || text.contains('地服公司代理')) {
+      return _NameAnchor.ground;
+    }
+    if (text.contains('承运方代表')) {
+      return _NameAnchor.carrier;
+    }
+    if (text.contains('安检') && (text.contains('签字') || text.contains('工作人员'))) {
+      return _NameAnchor.security;
+    }
+    return null;
   }
 
   bool _containsPrintedLabel(String text) {
@@ -446,27 +467,9 @@ class FormOcrParser {
     ];
     return labels.any(text.contains);
   }
-
-  int _editDistance(String left, String right) {
-    final List<int> previous = List<int>.generate(
-      right.length + 1,
-      (int index) => index,
-    );
-    for (int i = 0; i < left.length; i += 1) {
-      final List<int> current = List<int>.filled(right.length + 1, 0);
-      current[0] = i + 1;
-      for (int j = 0; j < right.length; j += 1) {
-        final int cost = left.codeUnitAt(i) == right.codeUnitAt(j) ? 0 : 1;
-        current[j + 1] = math.min(
-          math.min(current[j] + 1, previous[j + 1] + 1),
-          previous[j] + cost,
-        );
-      }
-      previous.setAll(0, current);
-    }
-    return previous[right.length];
-  }
 }
+
+enum _NameAnchor { security, ground, carrier }
 
 class _FlightMatch {
   const _FlightMatch(this.prefix, this.value);

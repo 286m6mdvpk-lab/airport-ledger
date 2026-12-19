@@ -4,16 +4,23 @@ import 'package:flutter_test/flutter_test.dart';
 class _SoundBackendFake implements UiSoundBackend {
   int initializeCount = 0;
   int disposeCount = 0;
+  final List<String> themes = <String>[];
   final List<UiSoundEffect> played = <UiSoundEffect>[];
   bool throwOnPlay = false;
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize(String themeId) async {
     initializeCount += 1;
+    themes.add(themeId);
   }
 
   @override
-  Future<void> play(UiSoundEffect effect) async {
+  Future<void> loadTheme(String themeId) async {
+    themes.add(themeId);
+  }
+
+  @override
+  Future<void> play(UiSoundEffect effect, {double volume = 0.72}) async {
     if (throwOnPlay) {
       throw StateError('audio bus unavailable');
     }
@@ -27,46 +34,53 @@ class _SoundBackendFake implements UiSoundBackend {
 }
 
 void main() {
-  test('does not play before initialization', () async {
-    final _SoundBackendFake backend = _SoundBackendFake();
-    final SoundEffectService service = SoundEffectService(backend: backend);
-
-    await service.play(UiSoundEffect.tap);
-
-    expect(backend.played, isEmpty);
+  test('defaults to enabled sound and haptics', () {
+    final SoundEffectService service = SoundEffectService(
+      backend: _SoundBackendFake(),
+    );
+    expect(service.enabled, isTrue);
+    expect(service.hapticsEnabled, isTrue);
   });
 
-  test('preloads and plays the requested block sound', () async {
+  test('preloads selected theme and plays themed effect', () async {
     final _SoundBackendFake backend = _SoundBackendFake();
     final SoundEffectService service = SoundEffectService(backend: backend);
 
-    await service.initialize();
-    await service.play(UiSoundEffect.stoneDig);
-    await service.play(UiSoundEffect.woodDig);
-    await service.play(UiSoundEffect.chestOpen);
+    await service.initialize(themeId: 'rose');
+    await service.play(UiSoundEffect.newTask, haptic: false);
 
     expect(service.ready, isTrue);
     expect(backend.initializeCount, 1);
-    expect(
-      backend.played,
-      <UiSoundEffect>[
-        UiSoundEffect.stoneDig,
-        UiSoundEffect.woodDig,
-        UiSoundEffect.chestOpen,
-      ],
-    );
+    expect(backend.themes, <String>['rose']);
+    expect(backend.played, <UiSoundEffect>[UiSoundEffect.newTask]);
   });
 
-  test('mute and backend errors never break a button action', () async {
+  test('theme switch loads matching sound pack', () async {
+    final _SoundBackendFake backend = _SoundBackendFake();
+    final SoundEffectService service = SoundEffectService(backend: backend);
+    await service.initialize(themeId: 'rose');
+
+    await service.loadTheme('minecraft');
+    await service.play(UiSoundEffect.themeSwitch, haptic: false);
+
+    expect(service.themeId, 'minecraft');
+    expect(backend.themes, <String>['rose', 'minecraft']);
+    expect(backend.played.last, UiSoundEffect.themeSwitch);
+  });
+
+  test('global mute prevents playback and backend failure never throws', () async {
     final _SoundBackendFake backend = _SoundBackendFake()..throwOnPlay = true;
     final SoundEffectService service = SoundEffectService(backend: backend);
-    await service.initialize();
+    await service.initialize(themeId: 'sanrio');
 
-    await expectLater(service.play(UiSoundEffect.tap), completes);
+    await expectLater(
+      service.play(UiSoundEffect.scanOk, haptic: false),
+      completes,
+    );
 
-    service.setEnabled(false);
+    await service.setEnabled(false);
     backend.throwOnPlay = false;
-    await service.play(UiSoundEffect.chestOpen);
+    await service.play(UiSoundEffect.pdfDone, haptic: false);
     expect(backend.played, isEmpty);
   });
 }

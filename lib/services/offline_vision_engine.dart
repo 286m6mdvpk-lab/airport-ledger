@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
 import 'form_ocr_parser.dart';
+import '../models/task.dart';
+import 'battery_recognition_service.dart';
 import 'paddle_ocr_backend.dart';
 import 'vision_api.dart';
 
@@ -12,7 +14,7 @@ import 'vision_api.dart';
 ///
 /// The V5 detection and recognition models are bundled in the application.
 /// No network request, API key, cloud service, or user configuration is used.
-class OfflineVisionEngine extends VisionApi {
+class OfflineVisionEngine extends VisionApi implements BatteryCandidateRecognizer {
   OfflineVisionEngine({
     OfflineOcrBackend? backend,
     this.parser = const FormOcrParser(),
@@ -24,6 +26,41 @@ class OfflineVisionEngine extends VisionApi {
   Future<void>? _initialization;
 
   Future<bool> isModelAvailable() => _backend.isModelAvailable();
+
+  /// Returns candidate labels only; callers must require explicit confirmation.
+  @override
+  Future<List<BatteryItem>> recognizeBatteryCandidates(String imagePath) async {
+    final File imageFile = File(imagePath);
+    if (!await imageFile.exists()) {
+      return const <BatteryItem>[];
+    }
+    try {
+      await _ensureInitialized().timeout(timeout);
+      final List<OfflineOcrRegion> regions = await _backend
+          .recognize(await imageFile.readAsBytes(), maxSideLen: 960)
+          .timeout(timeout);
+      final Map<String, BatteryItem> candidates = <String, BatteryItem>{};
+      for (final OfflineOcrRegion region in regions) {
+        final String text = region.text.replaceAll(RegExp(r'\s+'), '');
+        for (final String preset in TaskFields.batteryPresets) {
+          if (preset == '其他' || !text.contains(preset)) {
+            continue;
+          }
+          final RegExpMatch? quantityMatch = RegExp(
+            '(\\d{1,3})(个|块|部|台|件)?$preset',
+          ).firstMatch(text);
+          candidates[preset] = BatteryItem(
+            name: preset,
+            quantity: int.tryParse(quantityMatch?.group(1) ?? '') ?? 1,
+            unit: quantityMatch?.group(2) ?? '个',
+          );
+        }
+      }
+      return candidates.values.toList(growable: false);
+    } catch (_) {
+      return const <BatteryItem>[];
+    }
+  }
 
   Future<void> _ensureInitialized() async {
     final Future<void>? existing = _initialization;
