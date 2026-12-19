@@ -367,7 +367,13 @@ class _HomePageState extends State<HomePage> {
         return DecoratedBox(
           decoration: BoxDecoration(
             color: spec.surface.withValues(
-              alpha: spec.id == AppThemeId.eldenRing ? 0.86 : 0.94,
+              alpha: switch (spec.id) {
+                AppThemeId.rose => 0.9,
+                AppThemeId.sanrio => 0.64,
+                AppThemeId.spiderverse => 0.72,
+                AppThemeId.eldenRing => 0.38,
+                AppThemeId.minecraft => 0.58,
+              },
             ),
             border: Border(
               bottom: BorderSide(
@@ -638,19 +644,8 @@ class _TaskCard extends StatelessWidget {
   final VoidCallback? onWithdraw;
   final VoidCallback onShare;
 
-  static const List<IconData> _decorations = <IconData>[
-    Icons.flight_takeoff,
-    Icons.luggage,
-    Icons.security,
-    Icons.travel_explore,
-    Icons.badge_outlined,
-    Icons.local_airport,
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final IconData decoration = _decorations[task.decorationSeed % _decorations.length];
-    final bool active = !task.isWithdrawn;
     final AppThemeSpec spec = AppThemeScope.of(context);
     return Padding(
       key: ValueKey<String>('task-card-${task.id}'),
@@ -667,10 +662,10 @@ class _TaskCard extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(
-                      decoration,
-                      color: active ? spec.primary : spec.success,
-                      size: 28,
+                    ThemeTaskAvatar(
+                      seed: task.decorationSeed,
+                      level: level,
+                      size: 50,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

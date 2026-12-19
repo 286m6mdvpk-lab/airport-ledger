@@ -113,6 +113,12 @@ class _TeachingModePageState extends State<TeachingModePage> {
                   children: <Widget>[
                     Row(
                       children: <Widget>[
+                        ThemeTaskAvatar(
+                          seed: _step,
+                          level: (_step % 4) + 1,
+                          size: 42,
+                        ),
+                        const SizedBox(width: 9),
                         Expanded(
                           child: Text(
                             _narrator(spec.id),

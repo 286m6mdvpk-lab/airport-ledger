@@ -342,9 +342,11 @@ class _ThemeChoiceCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Text(
-                  theme.glyph,
-                  style: const TextStyle(fontSize: 22),
+                ThemeTaskAvatar(
+                  seed: theme.id.index,
+                  level: 3,
+                  size: 38,
+                  themeOverride: theme,
                 ),
                 const Spacer(),
                 if (selected)

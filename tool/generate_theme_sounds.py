@@ -153,6 +153,76 @@ def echo(signal: list[float], taps: tuple[tuple[float, float], ...]) -> list[flo
     return result
 
 
+def wood_tock(
+    pitch: float = 205.0,
+    duration: float = 0.16,
+    hardness: float = 1.0,
+) -> list[float]:
+    """A dry, layered wooden block hit rather than a musical beep."""
+    result = blank(duration)
+    phase = 0.0
+    for sample in range(int(duration * SAMPLE_RATE)):
+        t = sample / SAMPLE_RATE
+        hz = pitch * (1.0 + 0.34 * math.exp(-t * 38))
+        phase += TAU * hz / SAMPLE_RATE
+        body = math.sin(phase) * math.exp(-t * 25)
+        overtone = math.sin(phase * 2.87) * math.exp(-t * 42) * 0.24
+        result[sample] = (body + overtone) * hardness
+    add(result, 0, noisy(0.052, lowpass=0.38, decay=72, seed=int(pitch)), 0.5)
+    return result
+
+
+def stone_hit(seed: int, hardness: float = 1.0) -> list[float]:
+    """Short granular stone impact with a low body thump."""
+    duration = 0.2
+    result = blank(duration)
+    add(result, 0, noisy(0.15, lowpass=0.3, decay=49, seed=seed), 0.9 * hardness)
+    add(result, 0.008, noisy(0.09, lowpass=0.14, decay=80, seed=seed + 7), 0.52 * hardness)
+    add(result, 0, kick(108, 64, 0.17), 0.38 * hardness)
+    return result
+
+
+def piston_click(seed: int) -> list[float]:
+    """A compact redstone/piston two-stage mechanical click."""
+    result = blank(0.19)
+    add(result, 0, noisy(0.025, lowpass=0.16, decay=120, seed=seed), 0.8)
+    add(result, 0.018, tone(310, 0.055, "square", attack=0.002, decay=48), 0.26)
+    add(result, 0.064, noisy(0.12, lowpass=0.36, decay=36, seed=seed + 1), 0.44)
+    add(result, 0.08, tone(118, 0.09, "triangle", decay=35), 0.34)
+    return result
+
+
+def chest_creak(seed: int) -> list[float]:
+    """Wooden hinge squeak followed by a small latch knock."""
+    result = blank(0.48)
+    add(result, 0, noisy(0.22, lowpass=0.82, decay=9, seed=seed), 0.16)
+    add(result, 0.02, sweep(145, 335, 0.25, decay=3.8, wave_type="saw"), 0.21)
+    add(result, 0.15, wood_tock(178, 0.14, 0.6), 0.52)
+    add(result, 0.34, wood_tock(238, 0.12, 0.55), 0.44)
+    return result
+
+
+def xp_glint(seed: int) -> list[float]:
+    """Bright glassy pickup tones with airy sparkle."""
+    result = blank(0.42)
+    notes = (659.25, 880.0, 1318.51, 1760.0)
+    for index, frequency in enumerate(notes):
+        add(
+            result,
+            index * 0.045,
+            tone(frequency, 0.24, "triangle", attack=0.003, decay=12),
+            0.22,
+        )
+        add(
+            result,
+            index * 0.045,
+            fm_tone(frequency * 2, 0.18, ratio=2.0, index=1.2, decay=16),
+            0.08,
+        )
+    add(result, 0, noisy(0.2, lowpass=0.12, decay=24, seed=seed), 0.12)
+    return result
+
+
 def motif(buffer: list[float], notes: list[float], spacing: float, duration: float, wave_type: str = "sine", gain: float = 1.0) -> None:
     for index, frequency in enumerate(notes):
         add(buffer, index * spacing, tone(frequency, duration, wave_type), gain)
@@ -394,10 +464,8 @@ def minecraft_sound(effect: str) -> list[float]:
     buffer = blank(duration)
     random_seed = 50 + EFFECTS.index(effect)
     if effect == "new_task":
-        add(buffer, 0, noisy(0.16, lowpass=0.32, decay=24, seed=random_seed), 0.78)
-        add(buffer, 0, tone(920, 0.26, "triangle", decay=14), 0.45)
-        add(buffer, 0.08, tone(1380, 0.3, "triangle", decay=16), 0.38)
-        add(buffer, 0.12, noisy(0.18, lowpass=0.18, decay=32, seed=random_seed + 1), 0.36)
+        add(buffer, 0, chest_creak(random_seed), 0.86)
+        add(buffer, 0.24, xp_glint(random_seed + 1), 0.62)
         return buffer
     pitch_map = {
         "notify": (220.0, 330.0),
@@ -421,27 +489,47 @@ def minecraft_sound(effect: str) -> list[float]:
     for index, frequency in enumerate(notes):
         add(buffer, index * 0.055, tone(frequency, min(0.36, duration), wave_type, attack=0.004, decay=10), 0.38)
     if effect in {"notify", "arrive", "edit_time"}:
-        add(buffer, 0, noisy(0.09, lowpass=0.25, decay=58, seed=random_seed), 0.54)
+        if effect == "notify":
+            add(buffer, 0, wood_tock(216, 0.15, 0.9), 0.76)
+        elif effect == "arrive":
+            add(buffer, 0, stone_hit(random_seed, 0.82), 0.78)
+        else:
+            add(buffer, 0, piston_click(random_seed), 0.76)
     if effect in {"leave", "pdf_done", "theme_switch"}:
-        add(buffer, 0, noisy(0.11, lowpass=0.3, decay=42, seed=random_seed), 0.4)
-        add(buffer, 0.1, noisy(0.09, lowpass=0.25, decay=55, seed=random_seed + 1), 0.32)
+        if effect == "pdf_done":
+            add(buffer, 0, chest_creak(random_seed), 0.66)
+            add(buffer, 0.25, xp_glint(random_seed + 1), 0.60)
+        elif effect == "theme_switch":
+            add(buffer, 0, piston_click(random_seed), 0.64)
+            add(buffer, 0.10, wood_tock(264, 0.14, 0.7), 0.48)
+        else:
+            add(buffer, 0, xp_glint(random_seed), 0.72)
     if effect == "scan_start":
-        add(buffer, 0, sweep(330, 740, 0.24, wave_type="square"), 0.32)
+        add(buffer, 0, piston_click(random_seed), 0.72)
+        add(buffer, 0.12, sweep(280, 720, 0.2, wave_type="triangle"), 0.2)
     if effect == "scan_ok":
+        add(buffer, 0, xp_glint(random_seed), 0.74)
         for index, frequency in enumerate((880.0, 1318.51, 1760.0)):
             add(buffer, 0.12 + index * 0.06, tone(frequency, 0.22, "triangle", decay=9), 0.28)
     if effect == "scan_fail":
-        add(buffer, 0, noisy(0.15, lowpass=0.22, decay=34, seed=random_seed), 0.46)
+        add(buffer, 0, stone_hit(random_seed, 0.66), 0.72)
+        add(buffer, 0.08, wood_tock(122, 0.17, 0.54), 0.6)
     if effect == "warn_reset_delete":
-        add(buffer, 0, noisy(0.18, lowpass=0.35, decay=28, seed=random_seed), 0.62)
-        add(buffer, 0, kick(92, 55, 0.28), 0.55)
+        add(buffer, 0, stone_hit(random_seed, 1.0), 0.92)
+        add(buffer, 0.06, stone_hit(random_seed + 2, 0.72), 0.68)
+        add(buffer, 0, kick(88, 48, 0.29), 0.62)
     if effect == "shutter":
         add(buffer, 0, noisy(0.07, lowpass=0.2, decay=70, seed=random_seed), 0.75)
         add(buffer, 0.02, tone(1600, 0.07, "square", decay=40), 0.35)
     if effect == "copy_sentence":
+        add(buffer, 0, wood_tock(272, 0.12, 0.58), 0.64)
         add(buffer, 0.1, tone(1567.98, 0.2, "triangle", decay=12), 0.3)
     if effect == "pdf_done":
         add(buffer, 0.26, sweep(660, 1760, 0.38, wave_type="triangle"), 0.25)
+    if effect in {"battery_ok", "wechat_sent"}:
+        add(buffer, 0, xp_glint(random_seed), 0.64)
+    if effect in {"teach_next", "teach_prev"}:
+        add(buffer, 0, wood_tock(238 if effect == "teach_next" else 184, 0.14, 0.62), 0.58)
     return buffer
 
 

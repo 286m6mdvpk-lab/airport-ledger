@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>现场安检台账 · 五主题效果预览</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #eef3f8;
+      --panel: #121922;
+      --panel-2: #1a2431;
+      --line: #2d3b4d;
+      --muted: #91a1b4;
+      --gold: #e4bd61;
+    }
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: #080c12; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: Inter, "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(72, 124, 176, .18), transparent 30rem),
+        radial-gradient(circle at 85% 15%, rgba(190, 126, 49, .14), transparent 28rem),
+        linear-gradient(145deg, #070b10, #0e151e 55%, #090d13);
+    }
+    button { font: inherit; }
+    .topbar {
+      height: 76px;
+      padding: 0 32px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      backdrop-filter: blur(14px);
+      background: rgba(8, 12, 18, .72);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      width: 38px; height: 38px;
+      display: grid; place-items: center;
+      border-radius: 11px;
+      border: 1px solid rgba(228,189,97,.45);
+      background: linear-gradient(145deg, #283445, #111923);
+      color: var(--gold);
+      font: 900 18px ui-monospace, monospace;
+      box-shadow: inset 0 1px rgba(255,255,255,.12);
+    }
+    .brand strong { display: block; font-size: 15px; letter-spacing: .08em; }
+    .brand span { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .top-meta { color: #a8b7c9; font-size: 12px; letter-spacing: .08em; }
+    .top-meta b { color: #f1c873; }
+
+    .layout {
+      width: min(1420px, calc(100% - 44px));
+      margin: 26px auto 40px;
+      display: grid;
+      grid-template-columns: 450px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+    .phone-column { position: sticky; top: 100px; }
+    .phone-caption {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 0 8px 12px;
+      color: #9eafc2; font-size: 12px;
+    }
+    .live-dot {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: #8fcca6;
+    }
+    .live-dot::before {
+      content: ""; width: 7px; height: 7px; border-radius: 50%;
+      background: #5fd38d; box-shadow: 0 0 12px #5fd38d;
+    }
+    .phone {
+      width: 426px;
+      height: 866px;
+      margin: 0 auto;
+      padding: 10px;
+      border-radius: 45px;
+      background: linear-gradient(145deg, #3b4654, #080b0f 28%, #252c35 60%, #050608);
+      box-shadow:
+        0 35px 80px rgba(0,0,0,.62),
+        inset 0 0 0 1px rgba(255,255,255,.14),
+        0 0 0 1px #020304;
+    }
+    .phone-screen {
+      position: relative;
+      width: 100%; height: 100%;
+      border-radius: 36px;
+      overflow: hidden;
+      isolation: isolate;
+      background: var(--screen-bg, #fff);
+      color: var(--text, #251a1e);
+      transition: background .35s ease, color .35s ease;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+    }
+    .island {
+      position: absolute; z-index: 30; top: 10px; left: 50%;
+      width: 112px; height: 27px; transform: translateX(-50%);
+      border-radius: 18px; background: #020305;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+    }
+    .statusbar {
+      position: absolute; z-index: 29; top: 0; left: 0; right: 0; height: 48px;
+      padding: 13px 20px 0;
+      display: flex; justify-content: space-between;
+      color: var(--status, #251a1e);
+      font-size: 11px; font-weight: 800;
+      pointer-events: none;
+    }
+    .app-shell {
+      position: relative; z-index: 2;
+      height: 100%;
+      padding: 50px 14px 16px;
+      display: flex; flex-direction: column;
+      gap: 10px;
+    }
+    .app-head {
+      min-height: 64px;
+      display: flex; align-items: center; gap: 10px;
+      padding: 7px 10px;
+      border-radius: var(--head-radius, 13px);
+      background: var(--head-bg, rgba(255,255,255,.9));
+      border: var(--head-border, 1px solid rgba(0,0,0,.08));
+      box-shadow: var(--head-shadow, 0 9px 24px rgba(0,0,0,.13));
+      backdrop-filter: blur(9px);
+    }
+    .mini-avatar { width: 43px; height: 43px; flex: 0 0 auto; }
+    .mini-avatar svg { width: 100%; height: 100%; display: block; }
+    .app-name { flex: 1; min-width: 0; }
+    .app-name strong {
+      display: block; font-size: 16px; line-height: 1.15;
+      letter-spacing: -.02em;
+    }
+    .app-name span {
+      display: block; margin-top: 3px; color: var(--muted, #76686a);
+      font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .gear {
+      width: 34px; height: 34px; display: grid; place-items: center;
+      border: 0; border-radius: 9px;
+      color: var(--text); background: var(--chip-bg, rgba(0,0,0,.05));
+      font-size: 18px;
+    }
+    .summary {
+      padding: 12px 13px 11px;
+      border-radius: var(--card-radius, 10px);
+      background: var(--summary-bg);
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+      box-shadow: var(--card-shadow, 0 8px 22px rgba(0,0,0,.12));
+      position: relative; overflow: hidden;
+    }
+    .summary-kicker {
+      font-size: 9px; font-weight: 900; letter-spacing: .13em;
+      color: var(--primary); text-transform: uppercase;
+    }
+    .summary h2 {
+      margin: 4px 0 5px; font-size: 21px; line-height: 1.12;
+      letter-spacing: -.04em;
+    }
+    .summary p { margin: 0; color: var(--muted); font-size: 10px; }
+    .summary-badge {
+      position: absolute; right: 12px; top: 11px;
+      padding: 4px 7px; border-radius: 999px;
+      color: var(--badge-text, #fff);
+      background: var(--primary); font-size: 8px; font-weight: 900;
+      transform: rotate(var(--badge-tilt, 0deg));
+      box-shadow: var(--badge-shadow, none);
+    }
+    .timeline {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: 3px; padding: 4px 3px 0;
+    }
+    .node { position: relative; text-align: center; font-size: 8px; color: var(--muted); }
+    .node::before {
+      content: ""; width: 11px; height: 11px; display: block;
+      margin: 0 auto 4px; border-radius: var(--node-radius, 50%);
+      background: var(--node-bg, #ccc);
+      border: var(--node-border, 2px solid #fff);
+      box-shadow: var(--node-shadow, 0 0 0 1px rgba(0,0,0,.15));
+      position: relative; z-index: 2;
+    }
+    .node.done::before { background: var(--primary); }
+    .node:not(:last-child)::after {
+      content: ""; position: absolute; z-index: 1;
+      top: 5px; left: calc(50% + 7px); right: calc(-50% + 7px);
+      height: 1px; background: var(--line-color, rgba(0,0,0,.16));
+    }
+    .task-card {
+      padding: 11px;
+      border-radius: var(--card-radius, 10px);
+      background: var(--card-bg);
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+      box-shadow: var(--card-shadow, 0 8px 22px rgba(0,0,0,.12));
+      position: relative;
+    }
+    .task-top { display: flex; align-items: center; gap: 10px; }
+    .task-avatar { width: 63px; height: 63px; flex: 0 0 auto; }
+    .task-avatar svg { width: 100%; height: 100%; display: block; }
+    .task-title { flex: 1; min-width: 0; }
+    .task-title strong { display: block; font-size: 18px; letter-spacing: -.03em; }
+    .task-title span { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .level {
+      align-self: flex-start;
+      padding: 4px 6px; border-radius: var(--level-radius, 999px);
+      color: var(--level-text, var(--primary));
+      background: var(--level-bg, rgba(0,0,0,.04));
+      border: var(--level-border, 1px solid rgba(0,0,0,.1));
+      font: 900 8px ui-monospace, monospace;
+    }
+    .task-times {
+      display: flex; gap: 17px; margin: 11px 1px 8px;
+    }
+    .task-time b { display: block; color: var(--primary); font: 900 14px ui-monospace, monospace; }
+    .task-time span { color: var(--muted); font-size: 8px; }
+    .task-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .big-btn {
+      min-height: 47px; border: var(--button-border, 1px solid rgba(0,0,0,.12));
+      border-radius: var(--button-radius, 9px);
+      color: var(--button-text, #fff);
+      background: var(--button-bg);
+      box-shadow: var(--button-shadow, 0 4px 0 rgba(0,0,0,.15));
+      font-weight: 850; font-size: 11px;
+      cursor: pointer; position: relative;
+      transition: transform .09s ease, filter .15s ease;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .big-btn:hover { filter: brightness(1.06); }
+    .big-btn:active { transform: translateY(var(--press-y, 2px)); filter: brightness(.96); }
+    .big-btn .ico { font-size: 15px; }
+    .big-btn.primary { color: var(--primary-button-text, #fff); background: var(--primary-button-bg); }
+    .big-btn.scan { color: var(--scan-text, #fff); background: var(--scan-bg); }
+    .big-btn.ghost {
+      color: var(--ghost-text, var(--text));
+      background: var(--ghost-bg, rgba(0,0,0,.04));
+      box-shadow: none;
+    }
+    .sentence {
+      margin-top: 9px; padding: 9px 10px;
+      border-radius: var(--card-radius, 9px);
+      background: var(--sentence-bg, rgba(0,0,0,.035));
+      border: var(--sentence-border, 1px dashed rgba(0,0,0,.18));
+      color: var(--text); font-size: 9px; line-height: 1.55;
+    }
+    .sentence b { color: var(--primary); }
+    .list-heading {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 1px 3px -2px; color: var(--muted); font-size: 8px;
+      letter-spacing: .08em; text-transform: uppercase;
+    }
+    .list-heading b { color: var(--text); font-size: 9px; letter-spacing: .02em; }
+    .mini-task {
+      display: flex; align-items: center; gap: 9px;
+      padding: 8px 10px;
+      border-radius: var(--card-radius, 10px);
+      background: var(--card-bg);
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+      box-shadow: var(--card-shadow, 0 8px 22px rgba(0,0,0,.12));
+    }
+    .mini-task .task-avatar { width: 39px; height: 39px; }
+    .mini-task-main { flex: 1; min-width: 0; }
+    .mini-task-main strong { display: block; font-size: 11px; }
+    .mini-task-main span { display: block; margin-top: 2px; color: var(--muted); font-size: 8px; }
+    .mini-status {
+      padding: 4px 6px;
+      color: var(--primary);
+      background: var(--chip-bg, rgba(0,0,0,.05));
+      border-radius: var(--level-radius, 999px);
+      font-size: 8px; font-weight: 850; white-space: nowrap;
+    }
+    .bottom-nav {
+      margin-top: auto;
+      min-height: 49px;
+      display: grid; grid-template-columns: 1fr 1fr 1fr;
+      gap: 7px; padding: 7px;
+      background: var(--nav-bg, rgba(255,255,255,.86));
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+      border-radius: var(--card-radius, 12px);
+      box-shadow: var(--card-shadow, 0 8px 22px rgba(0,0,0,.12));
+      backdrop-filter: blur(10px);
+    }
+    .nav-item {
+      border: 0; border-radius: 7px; background: transparent;
+      color: var(--muted); font-size: 9px; font-weight: 800;
+      display: grid; place-items: center; gap: 2px;
+      cursor: pointer;
+    }
+    .nav-item.active { color: var(--primary); background: var(--chip-bg, rgba(0,0,0,.05)); }
+    .nav-item span:first-child { font-size: 15px; }
+
+    /* Live scene art */
+    .scene {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 0; pointer-events: none; opacity: 0;
+      transition: opacity .3s ease;
+    }
+    [data-theme="rose"] .scene-rose,
+    [data-theme="sanrio"] .scene-sanrio,
+    [data-theme="spiderverse"] .scene-spider,
+    [data-theme="eldenRing"] .scene-elden,
+    [data-theme="minecraft"] .scene-minecraft { opacity: 1; }
+
+    [data-theme="rose"] {
+      --screen-bg: linear-gradient(#fffbf8, #f8e8eb);
+      --text: #28191d; --muted: #80686d;
+      --primary: #b9183f; --line-color: rgba(185,24,63,.18);
+      --head-bg: rgba(255,255,255,.82); --head-radius: 13px;
+      --head-border: 1px solid rgba(185,24,63,.18);
+      --head-shadow: 0 12px 28px rgba(109,50,64,.13);
+      --summary-bg: rgba(255,255,255,.74); --card-bg: rgba(255,255,255,.90);
+      --card-radius: 8px; --card-border: 1px solid rgba(185,24,63,.24);
+      --card-shadow: 0 10px 24px rgba(96,38,52,.13);
+      --chip-bg: rgba(185,24,63,.075); --nav-bg: rgba(255,255,255,.83);
+      --button-bg: linear-gradient(145deg, #fff, #f7e9ed);
+      --button-text: #4b2c34; --button-border: 1px solid #d79aaa;
+      --button-radius: 5px; --button-shadow: 0 4px 0 #c98c9b, 0 8px 12px rgba(95,36,51,.10);
+      --primary-button-bg: linear-gradient(145deg, #d62f55, #9d1233);
+      --primary-button-text: #fff;
+      --scan-bg: linear-gradient(145deg, #2a2427, #131114);
+      --scan-text: #fff; --ghost-bg: rgba(185,24,63,.045);
+      --sentence-bg: linear-gradient(100deg, rgba(255,255,255,.8), rgba(255,226,233,.65));
+      --badge-tilt: -3deg;
+    }
+    [data-theme="sanrio"] {
+      --screen-bg: linear-gradient(#fff8df, #e3f6ff 72%, #fff2f8);
+      --text: #47313a; --muted: #806772;
+      --primary: #e84c88; --line-color: rgba(232,76,136,.19);
+      --head-bg: rgba(255,254,252,.73); --head-radius: 23px;
+      --head-border: 2px solid rgba(255,255,255,.9);
+      --head-shadow: 0 12px 28px rgba(132,85,108,.17);
+      --summary-bg: linear-gradient(135deg, rgba(255,255,255,.90), rgba(255,237,246,.82));
+      --card-bg: linear-gradient(135deg, rgba(255,255,255,.92), rgba(255,242,248,.88));
+      --card-radius: 24px; --card-border: 2px solid rgba(255,255,255,.96);
+      --card-shadow: 0 13px 28px rgba(122,85,111,.18), 0 4px 0 rgba(245,168,200,.28);
+      --chip-bg: rgba(232,76,136,.09); --nav-bg: rgba(255,255,255,.79);
+      --button-bg: linear-gradient(145deg, #fff, #ffe6f0);
+      --button-text: #8f315c; --button-border: 2px solid #fff;
+      --button-radius: 19px; --button-shadow: 0 5px 0 #f4b3d0, 0 10px 16px rgba(130,76,106,.15);
+      --press-y: 3px;
+      --primary-button-bg: linear-gradient(145deg, #ff73a7, #df3e7d);
+      --primary-button-text: #fff;
+      --scan-bg: linear-gradient(145deg, #87d9f2, #5bb8e4);
+      --scan-text: #fff; --ghost-bg: rgba(255,255,255,.62);
+      --sentence-bg: rgba(255,255,255,.60); --sentence-border: 2px dashed #f3b4d0;
+      --badge-tilt: 5deg;
+      --level-radius: 12px; --level-bg: #fff; --level-border: 2px solid #ffd1e2;
+    }
+    [data-theme="spiderverse"] {
+      --screen-bg: linear-gradient(145deg, #f5f0e8, #d9e8f4);
+      --text: #11151c; --muted: #475767;
+      --primary: #1768d5; --line-color: #090b0f;
+      --head-bg: rgba(255,254,248,.88); --head-radius: 0px;
+      --head-border: 3px solid #090b0f; --head-shadow: 7px 7px 0 #eb2f64;
+      --summary-bg: rgba(255,254,248,.90); --card-bg: rgba(255,254,248,.94);
+      --card-radius: 0px; --card-border: 3px solid #090b0f;
+      --card-shadow: 7px 7px 0 #090b0f, 11px 11px 0 rgba(54,214,231,.7);
+      --chip-bg: rgba(23,104,213,.10); --nav-bg: rgba(255,254,248,.91);
+      --button-bg: linear-gradient(135deg, #e9f7ff, #fff4c9);
+      --button-text: #11151c; --button-border: 2px solid #090b0f;
+      --button-radius: 0px; --button-shadow: 4px 4px 0 #090b0f;
+      --primary-button-bg: linear-gradient(135deg, #247ce7, #0d4da7);
+      --primary-button-text: #fff; --press-y: 3px;
+      --scan-bg: linear-gradient(135deg, #f2386c, #be1648);
+      --scan-text: #fff; --ghost-bg: rgba(54,214,231,.16);
+      --sentence-bg: #e1f5ff; --sentence-border: 2px solid #11151c;
+      --sentense-shadow: 3px 3px 0 #36d6e7;
+      --badge-tilt: -5deg; --node-radius: 1px;
+      --node-bg: #fff; --node-border: 2px solid #0b0d12;
+      --node-shadow: 2px 2px 0 #eb2f64;
+      --level-radius: 0px; --level-bg: #ffda36; --level-border: 2px solid #11151c;
+      --level-text: #11151c;
+    }
+    [data-theme="eldenRing"] {
+      --screen-bg: linear-gradient(#10141c, #26251f);
+      --text: #f5f0df; --muted: #c2b9a5; --status: #f5f0df;
+      --primary: #d8b65e; --line-color: rgba(225,191,99,.30);
+      --head-bg: rgba(24,24,23,.50); --head-radius: 5px;
+      --head-border: 1px solid rgba(208,170,85,.62);
+      --head-shadow: 0 12px 28px rgba(0,0,0,.38), inset 0 0 25px rgba(219,183,94,.08);
+      --summary-bg: linear-gradient(135deg, rgba(39,37,33,.82), rgba(26,27,26,.72));
+      --card-bg: linear-gradient(145deg, rgba(45,42,34,.88), rgba(28,29,29,.91));
+      --card-radius: 4px; --card-border: 2px solid #a68846;
+      --card-shadow: 0 12px 30px rgba(0,0,0,.44), inset 0 0 0 3px rgba(228,193,105,.14);
+      --chip-bg: rgba(208,170,85,.12); --nav-bg: rgba(24,25,25,.84);
+      --button-bg: linear-gradient(145deg, #484235, #272822);
+      --button-text: #f3e9ca; --button-border: 1px solid #9f8449;
+      --button-radius: 3px; --button-shadow: 0 4px 0 #11120f, 0 8px 18px rgba(0,0,0,.35);
+      --primary-button-bg: linear-gradient(145deg, #b38d44, #6b5427);
+      --primary-button-text: #fff6d9;
+      --scan-bg: linear-gradient(145deg, #7d6c9e, #3e365a);
+      --scan-text: #fff; --ghost-bg: rgba(208,170,85,.08);
+      --sentence-bg: rgba(18,18,17,.52); --sentence-border: 1px solid rgba(208,170,85,.5);
+      --badge-tilt: 0deg; --node-bg: #25231d;
+      --node-border: 2px solid #9f8449; --node-shadow: 0 0 10px rgba(229,197,120,.35);
+      --level-radius: 2px; --level-bg: rgba(208,170,85,.12);
+      --level-border: 1px solid rgba(208,170,85,.55); --level-text: #f4e8c5;
+    }
+    [data-theme="minecraft"] {
+      --screen-bg: linear-gradient(#72c5f4, #e9f8ff 72%, #754c27);
+      --text: #2a251e; --muted: #60574b;
+      --primary: #347927; --line-color: rgba(28,58,25,.38);
+      --head-bg: rgba(247,231,192,.86); --head-radius: 0px;
+      --head-border: 3px solid #2b2721; --head-shadow: 5px 5px 0 rgba(43,39,33,.58), inset 0 3px rgba(255,255,255,.55);
+      --summary-bg: rgba(255,243,214,.91); --card-bg: rgba(255,243,214,.95);
+      --card-radius: 0px; --card-border: 3px solid #2b2721;
+      --card-shadow: 6px 6px 0 rgba(43,39,33,.62), inset 0 4px rgba(255,255,255,.52);
+      --chip-bg: rgba(94,61,27,.10); --nav-bg: rgba(247,231,192,.92);
+      --button-bg: linear-gradient(#e5d6ae, #c4aa74);
+      --button-text: #2b251d; --button-border: 3px solid #322b21;
+      --button-radius: 0px;
+      --button-shadow: inset 3px 3px rgba(255,255,255,.55), inset -3px -3px rgba(72,49,23,.28), 0 5px 0 #31261a;
+      --press-y: 4px;
+      --primary-button-bg: linear-gradient(#75b950, #3e832f);
+      --primary-button-text: #fff;
+      --scan-bg: linear-gradient(#bd9446, #7c5729);
+      --scan-text: #fff; --ghost-bg: rgba(255,255,255,.38);
+      --sentence-bg: rgba(255,250,226,.72); --sentence-border: 3px solid #7a5c35;
+      --badge-tilt: 0deg; --node-radius: 0px; --node-bg: #d8c99f;
+      --node-border: 2px solid #31281c; --node-shadow: 2px 2px 0 rgba(49,40,28,.55);
+      --level-radius: 0px; --level-bg: #5a3f24; --level-border: 2px solid #2c2117;
+      --level-text: #fff4d3;
+    }
+
+    .right-column { display: flex; flex-direction: column; gap: 16px; }
+    .intro {
+      padding: 24px 26px 23px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.09);
+      background:
+        linear-gradient(135deg, rgba(255,255,255,.055), rgba(255,255,255,.015)),
+        rgba(15,22,31,.74);
+      box-shadow: inset 0 1px rgba(255,255,255,.06), 0 18px 45px rgba(0,0,0,.24);
+    }
+    .eyebrow { color: #e4bd61; font-size: 11px; font-weight: 800; letter-spacing: .15em; }
+    .intro h1 { margin: 8px 0 8px; font-size: clamp(27px, 3.2vw, 43px); line-height: 1.05; letter-spacing: -.045em; }
+    .intro p { margin: 0; max-width: 760px; color: #a9b8c9; font-size: 13px; line-height: 1.65; }
+    .theme-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .theme-tab {
+      min-height: 68px; padding: 10px; border-radius: 13px;
+      border: 1px solid rgba(255,255,255,.09);
+      color: #c5d1df; background: rgba(18,25,34,.78);
+      cursor: pointer; text-align: left;
+      box-shadow: inset 0 1px rgba(255,255,255,.045);
+      transition: .2s ease;
+    }
+    .theme-tab:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.22); }
+    .theme-tab.active { color: #fff; border-color: var(--tab-color); box-shadow: 0 0 0 1px var(--tab-color), 0 10px 24px rgba(0,0,0,.25); }
+    .theme-tab b { display: block; font-size: 12px; }
+    .theme-tab span { display: block; margin-top: 6px; color: #7f90a5; font-size: 9px; }
+    .swatch {
+      display: inline-block; width: 9px; height: 9px; margin-right: 6px;
+      border-radius: 50%; background: var(--tab-color);
+      box-shadow: 0 0 10px var(--tab-color);
+    }
+    .studio-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 16px; }
+    .card {
+      padding: 20px; border-radius: 18px;
+      background: rgba(15,22,31,.80);
+      border: 1px solid rgba(255,255,255,.085);
+      box-shadow: inset 0 1px rgba(255,255,255,.04), 0 16px 36px rgba(0,0,0,.20);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .card-head h3 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+    .card-head span { color: #7f91a6; font-size: 10px; }
+    .art-stage {
+      min-height: 258px; border-radius: 14px; overflow: hidden;
+      position: relative; border: 1px solid rgba(255,255,255,.1);
+      background: var(--stage-bg, #eee);
+    }
+    .art-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .avatar-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 13px;
+    }
+    .avatar-sample {
+      aspect-ratio: 1; border-radius: 12px; padding: 7px;
+      background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07);
+    }
+    .avatar-sample svg { width: 100%; height: 100%; display: block; }
+    .sound-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sound-btn {
+      padding: 10px 11px; border-radius: 10px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,.085);
+      color: #c5d2e0; background: rgba(255,255,255,.035);
+      display: flex; align-items: center; gap: 8px; font-size: 10px;
+      transition: .15s ease;
+    }
+    .sound-btn:hover { color: #fff; background: rgba(255,255,255,.075); transform: translateX(2px); }
+    .sound-btn.playing { color: #111; background: #e4bd61; border-color: #e4bd61; }
+    .sound-btn span { font-size: 14px; }
+    .event-log {
+      margin-top: 14px; padding: 11px 12px; border-radius: 10px;
+      background: #0b1118; border: 1px solid rgba(255,255,255,.06);
+      color: #8294a9; font: 10px/1.6 ui-monospace, "Cascadia Code", monospace;
+      min-height: 54px;
+    }
+    .event-log b { color: #b9d8ef; font-weight: 600; }
+    .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .note-card {
+      padding: 17px; border-radius: 15px; border: 1px solid rgba(255,255,255,.075);
+      background: rgba(17,24,33,.68);
+    }
+    .note-card b { display: block; margin-bottom: 7px; font-size: 12px; }
+    .note-card p { margin: 0; color: #8fa1b6; font-size: 10px; line-height: 1.65; }
+    .footer-note { margin: 16px 4px 0; color: #65768a; font-size: 10px; line-height: 1.6; }
+
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; width: min(720px, calc(100% - 28px)); }
+      .phone-column { position: static; }
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .topbar { padding: 0 16px; }
+      .top-meta { display: none; }
+      .theme-tabs { grid-template-columns: 1fr 1fr; }
+      .notes { grid-template-columns: 1fr; }
+      .phone { width: 100%; max-width: 426px; }
+    }
+  </style>
+</head>
+<body data-theme="eldenRing">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">AL</div>
+      <div><strong>现场安检台账 · THEME LAB</strong><span>Phase III visual & sound review</span></div>
+    </div>
+    <div class="top-meta"><b>五套主题</b> · 真实离线音效 · 可点击预览</div>
+  </header>
+
+  <main class="layout">
+    <section class="phone-column">
+      <div class="phone-caption">
+        <span>实时操作样机 · 390 × 844</span>
+        <span class="live-dot">试运行中</span>
+      </div>
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><span>●  ▰▰▰</span></div>
+          <svg class="scene scene-rose" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="rose-band" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b9183f" stop-opacity=".09"/><stop offset="1" stop-color="#c9a56a" stop-opacity=".17"/></linearGradient>
+              <filter id="rose-blur"><feGaussianBlur stdDeviation="7"/></filter>
+            </defs>
+            <path d="M250 0H390V228L342 183Z" fill="url(#rose-band)"/>
+            <g transform="translate(325 140) rotate(36)" fill="none" stroke-linecap="square">
+              <rect x="-105" y="-105" width="210" height="210" stroke="#be2044" stroke-width="9" opacity=".18"/>
+              <rect x="-80" y="-80" width="160" height="160" stroke="#c49c62" stroke-width="3" opacity=".30"/>
+              <rect x="-55" y="-55" width="110" height="110" stroke="#be2044" stroke-width="2" opacity=".25"/>
+              <circle r="122" stroke="#d84667" stroke-width="3" opacity=".3" stroke-dasharray="150 55"/>
+              <circle r="143" stroke="#c6a26a" stroke-width="1.5" opacity=".35" stroke-dasharray="42 13"/>
+            </g>
+            <path d="M0 0H390" stroke="#c49c62" stroke-width="3" opacity=".3"/>
+            <g fill="#c49c62" opacity=".18" filter="url(#rose-blur)"><circle cx="55" cy="635" r="75"/><circle cx="342" cy="590" r="50"/></g>
+            <g fill="#b9183f" opacity=".12"><path d="M0 720L390 480V515L0 755Z"/></g>
+          </svg>
+
+          <svg class="scene scene-sanrio" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="s-cloud" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e5f7ff"/></linearGradient>
+              <filter id="s-soft"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#b3819a" flood-opacity=".2"/></filter>
+              <pattern id="candy" width="38" height="38" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><rect width="15" height="38" fill="#8bd5ed" opacity=".15"/><rect x="24" width="8" height="38" fill="#ee6da0" opacity=".12"/></pattern>
+            </defs>
+            <rect y="650" width="390" height="194" fill="url(#candy)"/>
+            <g fill="url(#s-cloud)" filter="url(#s-soft)">
+              <ellipse cx="58" cy="82" rx="55" ry="24"/><ellipse cx="92" cy="69" rx="45" ry="35"/>
+              <ellipse cx="330" cy="98" rx="65" ry="28"/><ellipse cx="292" cy="83" rx="43" ry="35"/>
+            </g>
+            <g transform="translate(305 157)" filter="url(#s-soft)">
+              <path d="M-51-34L-31-78L-8-47M51-34L31-78L8-47" fill="#fff" stroke="#59434d" stroke-width="4"/>
+              <ellipse rx="55" ry="49" fill="#fff" stroke="#59434d" stroke-width="4"/>
+              <ellipse cx="-19" cy="-2" rx="5" ry="8" fill="#3b3036"/><ellipse cx="19" cy="-2" rx="5" ry="8" fill="#3b3036"/>
+              <ellipse cy="14" rx="8" ry="5" fill="#ffc75a"/>
+              <g transform="translate(42 -38) rotate(8)">
+                <path d="M0 0C-26-26-45-5 0 8Z" fill="#eb5b92"/><path d="M0 0C26-26 45-5 0 8Z" fill="#eb5b92"/>
+                <circle cy="4" r="7" fill="#eb5b92"/>
+              </g>
+            </g>
+            <g transform="translate(75 585)" filter="url(#s-soft)">
+              <path d="M-48-26L-24-73L-9-43L0-56L9-43L24-73L48-26Z" fill="#2d2735"/>
+              <ellipse cy="4" rx="43" ry="51" fill="#fff0f6" stroke="#59434d" stroke-width="4"/>
+              <ellipse cx="-16" cy="-3" rx="5" ry="8" fill="#332931"/><ellipse cx="16" cy="-3" rx="5" ry="8" fill="#332931"/>
+              <ellipse cy="15" rx="9" ry="5" fill="#ffc75a"/>
+              <path d="M-70-42C-91-68-101-44-78-27C-100-23-83-6-65-21" fill="none" stroke="#ee5a92" stroke-width="8"/>
+            </g>
+            <g fill="#ee6da0"><circle cx="35" cy="278" r="5"/><circle cx="354" cy="400" r="7"/><circle cx="50" cy="490" r="4"/></g>
+            <g fill="#ffc85a"><path d="M34 360l5 10 11 2-8 8 2 11-10-6-10 6 2-11-8-8 11-2z"/></g>
+          </svg>
+
+          <svg class="scene scene-spider" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <pattern id="dots-dark" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.2" fill="#11151c" opacity=".16"/></pattern>
+              <pattern id="dots-pink" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.4" fill="#eb2f64" opacity=".19"/></pattern>
+              <filter id="s-offset"><feDropShadow dx="6" dy="6" stdDeviation="0" flood-color="#0b0e14"/></filter>
+            </defs>
+            <path d="M0 0H390V475Z" fill="#54c7f0" opacity=".16"/>
+            <path d="M0 0H180L0 250Z" fill="#eb2f64" opacity=".16"/>
+            <path d="M248 0H346L286 170H188Z" fill="url(#dots-dark)"/>
+            <path d="M0 470L390 260V520L0 720Z" fill="#ffcf35" opacity=".13"/>
+            <path d="M0 520L180 420L250 844H0Z" fill="url(#dots-pink)"/>
+            <g stroke="#11151c" stroke-width="2" opacity=".27">
+              <path d="M22 844L76 475M22 844L202 486M22 844L320 586M22 844L356 716"/>
+              <path d="M22 760Q125 695 170 465M22 674Q188 626 289 522M22 596Q224 550 356 600" fill="none"/>
+            </g>
+            <g transform="translate(308 158)" filter="url(#s-offset)">
+              <path d="M0-62Q-64-47-53 20Q-38 63 0 70Q38 63 53 20Q64-47 0-62Z" fill="#1768d5" stroke="#090b0f" stroke-width="6"/>
+              <path d="M-43-8Q0-29 43-8Q35 39 0 52Q-35 39-43-8Z" fill="#eb2f64" stroke="#090b0f" stroke-width="5"/>
+              <path d="M-7 2Q-22-15-39-2Q-27 14-9 9Z" fill="#fff" stroke="#090b0f" stroke-width="4"/>
+              <path d="M7 2Q22-15 39-2Q27 14 9 9Z" fill="#fff" stroke="#090b0f" stroke-width="4"/>
+              <path d="M-24-19V-8M0-24V-10M24-19V-8" stroke="#090b0f" stroke-width="2.5"/>
+            </g>
+            <g transform="translate(278 223) scale(.62)" filter="url(#s-offset)">
+              <path d="M0-62Q-64-47-53 20Q-38 63 0 70Q38 63 53 20Q64-47 0-62Z" fill="#fff" stroke="#090b0f" stroke-width="7"/>
+              <path d="M-43-8Q0-29 43-8Q35 39 0 52Q-35 39-43-8Z" fill="#eb2f64" stroke="#090b0f" stroke-width="6"/>
+              <path d="M-7 2Q-22-15-39-2Q-27 14-9 9ZM7 2Q22-15 39-2Q27 14 9 9Z" fill="#fff" stroke="#090b0f" stroke-width="5"/>
+            </g>
+            <g transform="translate(45 125) rotate(-4)">
+              <path d="M0 0H120L132 31H105L84 58L74 31H0Z" fill="#fffdf4" stroke="#11151c" stroke-width="5"/>
+              <text x="17" y="26" font-family="Impact, sans-serif" font-size="23" fill="#eb2f64">THWIP!</text>
+            </g>
+            <g stroke="#11151c" stroke-width="4" stroke-linecap="round"><path d="M132 102L182 87"/><path d="M144 120L195 105"/><path d="M154 138L202 125"/></g>
+          </svg>
+
+          <svg class="scene scene-elden" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <radialGradient id="e-sky" cx="73%" cy="18%" r="80%"><stop stop-color="#4a3d25"/><stop offset=".35" stop-color="#25231e"/><stop offset="1" stop-color="#0d1118"/></radialGradient>
+              <radialGradient id="e-rune"><stop stop-color="#ffe9a5"/><stop offset=".5" stop-color="#d7ad57"/><stop offset="1" stop-color="#8f6b29" stop-opacity="0"/></radialGradient>
+              <filter id="e-glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="e-soft"><feGaussianBlur stdDeviation="16"/></filter>
+            </defs>
+            <rect width="390" height="844" fill="url(#e-sky)"/>
+            <ellipse cx="292" cy="157" rx="150" ry="156" fill="#080a0d" opacity=".52"/>
+            <ellipse cx="292" cy="157" rx="142" ry="142" fill="url(#e-rune)" opacity=".26" filter="url(#e-soft)"/>
+            <g transform="translate(292 158) rotate(-18)" fill="none" filter="url(#e-glow)">
+              <circle r="123" stroke="#f2d88f" stroke-width="7" opacity=".90"/>
+              <circle r="109" stroke="#d9b65f" stroke-width="2" opacity=".74"/>
+              <ellipse rx="130" ry="192" stroke="#ffe6a1" stroke-width="6" opacity=".82" transform="rotate(-21)"/>
+              <ellipse rx="130" ry="192" stroke="#cda552" stroke-width="5" opacity=".72" transform="rotate(23)"/>
+              <path d="M0-169V170M-62-47H62M-58 27H58M-65-96V-12M65-96V-12" stroke="#f6dea0" stroke-width="5" stroke-linecap="square" opacity=".92"/>
+              <path d="M-83 72l15-15M83 72l-15-15M-35 110h70" stroke="#dab660" stroke-width="4" opacity=".8"/>
+            </g>
+            <g stroke="#d7b15c" fill="none" opacity=".27" filter="url(#e-glow)">
+              <path d="M244 520V255M244 325L160 255M244 365L322 287M244 415L144 335M244 456L342 365M244 486L175 435M244 486L315 437" stroke-width="5"/>
+              <path d="M190 291L204 270L216 295M293 323L305 301L318 326M284 457L299 438L313 463" stroke-width="3"/>
+            </g>
+            <g fill="#0b0e11" opacity=".78">
+              <path d="M0 716H32V665H67V706H98V642H138V709H171V682H211V720H390V844H0Z"/>
+              <path d="M85 642V609M112 642V602M155 682V646" stroke="#0b0e11" stroke-width="6"/>
+            </g>
+            <ellipse cx="110" cy="802" rx="220" ry="74" fill="#a48b57" opacity=".10" filter="url(#e-soft)"/>
+            <g fill="#f8dc8a"><circle cx="75" cy="190" r="1.5" opacity=".4"/><circle cx="132" cy="320" r="1" opacity=".5"/><circle cx="337" cy="390" r="1.8" opacity=".35"/><circle cx="52" cy="442" r="1.2" opacity=".35"/><circle cx="210" cy="106" r="1" opacity=".45"/></g>
+          </svg>
+
+          <svg class="scene scene-minecraft" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="m-sky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#68bcec"/><stop offset=".72" stop-color="#dff5ff"/></linearGradient>
+              <pattern id="m-dirt" width="28" height="24" patternUnits="userSpaceOnUse"><rect width="28" height="24" fill="#855624"/><rect x="0" y="0" width="11" height="5" fill="#a36e32" opacity=".7"/><rect x="16" y="9" width="9" height="6" fill="#5f3d20" opacity=".7"/><rect x="4" y="17" width="14" height="5" fill="#6f4723" opacity=".7"/></pattern>
+            </defs>
+            <rect width="390" height="844" fill="url(#m-sky)"/>
+            <g fill="#fff">
+              <rect x="25" y="72" width="86" height="18"/><rect x="44" y="56" width="56" height="20"/><rect x="100" y="83" width="68" height="17"/>
+              <rect x="267" y="112" width="92" height="19"/><rect x="290" y="94" width="52" height="22"/><rect x="332" y="122" width="55" height="17"/>
+            </g>
+            <g transform="translate(330 176)">
+              <rect width="34" height="32" fill="#15141a"/><rect x="7" y="40" width="20" height="70" fill="#15141a"/>
+              <rect x="5" y="108" width="7" height="55" fill="#15141a"/><rect x="22" y="108" width="7" height="55" fill="#15141a"/>
+              <rect x="-10" y="45" width="6" height="62" fill="#15141a"/><rect x="38" y="45" width="6" height="62" fill="#15141a"/>
+              <rect x="6" y="15" width="9" height="3" fill="#d568f4"/><rect x="20" y="15" width="9" height="3" fill="#d568f4"/>
+            </g>
+            <g transform="translate(46 113)" fill="#19151e">
+              <rect x="24" y="12" width="43" height="22"/><rect x="-16" y="0" width="40" height="10"/><rect x="66" y="0" width="40" height="10"/>
+              <rect x="-3" y="9" width="22" height="8"/><rect x="70" y="9" width="22" height="8"/>
+              <rect x="31" y="14" width="5" height="3" fill="#d568f4"/><rect x="53" y="14" width="5" height="3" fill="#d568f4"/>
+            </g>
+            <rect y="742" width="390" height="102" fill="url(#m-dirt)"/>
+            <path d="M0 728H18V742H42V728H72V742H106V728H138V742H174V728H209V742H246V728H281V742H322V728H355V742H390V760H0Z" fill="#5faf42"/>
+            <path d="M0 742H390V754H0Z" fill="#3b772b" opacity=".85"/>
+          </svg>
+
+          <div class="app-shell">
+            <div class="app-head">
+              <div class="mini-avatar" id="headAvatar"></div>
+              <div class="app-name">
+                <strong>现场安检台账</strong>
+                <span id="themeSubtitle">ELDEN RING · 黄金秩序</span>
+              </div>
+              <button class="gear" aria-label="设置" data-sound="theme_switch">⚙</button>
+            </div>
+
+            <section class="summary">
+              <div class="summary-kicker">TODAY'S WATCH</div>
+              <h2 id="summaryTitle">赐福指引着任务</h2>
+              <p id="summaryText">3 个任务进行中 · 今日已完成 7 单</p>
+              <span class="summary-badge" id="summaryBadge">LV.4</span>
+            </section>
+
+            <div class="timeline" id="timeline">
+              <div class="node done">通知</div><div class="node done">到岗</div><div class="node done">开始</div>
+              <div class="node">完毕</div><div class="node">撤岗</div>
+            </div>
+
+            <article class="task-card">
+              <div class="task-top">
+                <div class="task-avatar" id="mainAvatar"></div>
+                <div class="task-title">
+                  <strong id="taskGate">568A · CZ3561</strong>
+                  <span>溢出行李安检 · <b id="taskStatus">已到岗</b></span>
+                </div>
+                <span class="level" id="taskLevel">✦ Lv.4</span>
+              </div>
+              <div class="task-times">
+                <div class="task-time"><b id="timeNotify">0558</b><span>通知</span></div>
+                <div class="task-time"><b id="timeArrive">0601</b><span>到场</span></div>
+                <div class="task-time"><b id="timeLeave">----</b><span>撤岗</span></div>
+              </div>
+              <div class="task-actions">
+                <button class="big-btn" id="notifyBtn" data-sound="notify"><span class="ico">🔔</span>通知时间</button>
+                <button class="big-btn primary" id="arriveBtn" data-sound="arrive"><span class="ico">◆</span>到岗时间</button>
+                <button class="big-btn scan" id="scanBtn" data-sound="scan_start"><span class="ico">▣</span>拍签单识别</button>
+                <button class="big-btn" id="leaveBtn" data-sound="leave"><span class="ico">⚑</span>撤岗时间</button>
+              </div>
+              <div class="sentence" id="sentence">
+                <b>自动复制：</b>2026年12月19日0558时接调度通知，前往568A登机口进行溢出行李安检，0601时到达现场。
+              </div>
+            </article>
+
+            <div class="list-heading"><b>其他进行中</b><span>按未撤岗优先置顶</span></div>
+            <div class="mini-task">
+              <div class="task-avatar" id="miniAvatarA"></div>
+              <div class="mini-task-main">
+                <strong>574B · ZH9521</strong>
+                <span>溢出行李安检 · 0557 通知</span>
+              </div>
+              <span class="mini-status">已接通知</span>
+            </div>
+            <div class="mini-task">
+              <div class="task-avatar" id="miniAvatarB"></div>
+              <div class="mini-task-main">
+                <strong>592A · MU5337</strong>
+                <span>登机口行李延伸服务 · 0608 通知</span>
+              </div>
+              <span class="mini-status">待到场</span>
+            </div>
+
+            <div class="bottom-nav">
+              <button class="nav-item active" data-sound="theme_switch"><span>▦</span>任务</button>
+              <button class="nav-item" data-sound="pdf_done"><span>▤</span>合并导出</button>
+              <button class="nav-item" data-sound="teach_next"><span>◈</span>教学模式</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="right-column">
+      <div class="intro">
+        <div class="eyebrow">PHASE III · 高级质感与声音实验室</div>
+        <h1>五种世界，同一套可靠台账</h1>
+        <p>这里直接调用 App 的五套配色规则和 85 个真实离线 WAV 音效。左边可切换主题、点击任务节点、重拍识别和撤岗；右边用于快速试听并比较视觉角色。业务字段与台账模板未作改动。</p>
+      </div>
+
+      <div class="theme-tabs" id="themeTabs">
+        <button class="theme-tab" style="--tab-color:#e14869" data-pick="rose"><b><i class="swatch"></i>玫瑰红与白色</b><span>高定刊物 · 全息金属</span></button>
+        <button class="theme-tab" style="--tab-color:#f06fa0" data-pick="sanrio"><b><i class="swatch"></i>三丽鸥风</b><span>糖果角色 · 柔和层次</span></button>
+        <button class="theme-tab" style="--tab-color:#36d6e7" data-pick="spiderverse"><b><i class="swatch"></i>蜘蛛侠：纵横宇宙</b><span>漫画分镜 · Q版头像</span></button>
+        <button class="theme-tab active" style="--tab-color:#d8b65e" data-pick="eldenRing"><b><i class="swatch"></i>艾尔登法环</b><span>大法环 · 大卢恩 · 王城</span></button>
+        <button class="theme-tab" style="--tab-color:#65b83e" data-pick="minecraft"><b><i class="swatch"></i>Minecraft</b><span>方块装备 · 附魔光效</span></button>
+      </div>
+
+      <div class="studio-grid">
+        <div class="card">
+          <div class="card-head"><h3>主题主场景与角色</h3><span id="artLabel">ELDEN RING</span></div>
+          <div class="art-stage" id="artStage"></div>
+          <div class="avatar-row" id="avatarRow"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>离线音效试听</h3><span>当前主题 · 17 个真实 WAV</span></div>
+          <div class="sound-grid" id="soundGrid">
+            <button class="sound-btn" data-sound="new_task"><span>✦</span>新建任务</button>
+            <button class="sound-btn" data-sound="notify"><span>◉</span>调度通知</button>
+            <button class="sound-btn" data-sound="arrive"><span>◆</span>到场确认</button>
+            <button class="sound-btn" data-sound="leave"><span>⚑</span>撤岗</button>
+            <button class="sound-btn" data-sound="edit_time"><span>◷</span>调整时间</button>
+            <button class="sound-btn" data-sound="copy_sentence"><span>▤</span>短句复制</button>
+            <button class="sound-btn" data-sound="scan_start"><span>⌕</span>开始识别</button>
+            <button class="sound-btn" data-sound="scan_ok"><span>✓</span>识别成功</button>
+            <button class="sound-btn" data-sound="scan_fail"><span>×</span>识别降级</button>
+            <button class="sound-btn" data-sound="shutter"><span>▣</span>签单快门</button>
+            <button class="sound-btn" data-sound="battery_ok"><span>ϟ</span>锂电池确认</button>
+            <button class="sound-btn" data-sound="wechat_sent"><span>↗</span>发微信群</button>
+            <button class="sound-btn" data-sound="pdf_done"><span>▥</span>PDF 完成</button>
+            <button class="sound-btn" data-sound="warn_reset_delete"><span>!</span>重置/删除</button>
+            <button class="sound-btn" data-sound="teach_next"><span>›</span>教学下一步</button>
+            <button class="sound-btn" data-sound="teach_prev"><span>‹</span>教学上一步</button>
+          </div>
+          <div class="event-log" id="eventLog"><b>试听记录</b><br>点击任意音效，声音将离线播放。</div>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div class="note-card"><b>艾尔登法环</b><p>主页以大型倾斜法环、大卢恩竖线、双环光环与王城树影建立纵深；任务卡用暗金石纹、双框和角饰，不遮挡业务信息。</p></div>
+        <div class="note-card"><b>蜘蛛侠：纵横宇宙</b><p>使用原创 Q 版面罩头像、半调网点、粗黑描边、CMYK 错位阴影与 THWIP 气泡，保留快速识别的蓝白主色。</p></div>
+        <div class="note-card"><b>三丽鸥 / Minecraft / 玫瑰</b><p>三丽鸥增加糖果角色和软阴影；Minecraft 以方块末影人、龙、工具与附魔光为主；玫瑰主题用杂志式金属几何环保持克制高级感。</p></div>
+      </div>
+      <div class="footer-note">说明：人物、场景与音效均为原创风格化绘制/合成，未打包任何游戏或影视官方素材。此页面是电脑设计试运行，不可替代真机安装包。</div>
+    </section>
+  </main>
+
+  <script>
+    const meta = {
+      rose: {
+        audio: 'rose', label: 'ROSE COUTURE', subtitle: 'ROSE · 高定绯红', title: '今日秩序，优雅落笔', text: '3 个任务进行中 · 今日已完成 7 单', badge: 'LV.4', level: '◇ Lv.4',
+        stageBg: 'linear-gradient(145deg,#fffaf8,#f7dfe6)'
+      },
+      sanrio: {
+        audio: 'sanrio', label: 'SWEET CLUB', subtitle: 'SANRIO · 糖果乐园', title: '今天也元气满满', text: '3 个任务进行中 · 今日已完成 7 单', badge: 'LV.4', level: '🎀 Lv.4',
+        stageBg: 'linear-gradient(145deg,#fff7da,#dff5ff)'
+      },
+      spiderverse: {
+        audio: 'spiderverse', label: 'SPIDER-VERSE', subtitle: 'SPIDER-VERSE · 漫画宇宙', title: '跳进这一帧现场', text: '3 个任务进行中 · 今日已完成 7 单', badge: 'LV.4', level: '🕸 Lv.4',
+        stageBg: 'linear-gradient(145deg,#f7f2e9,#d9e8f3)'
+      },
+      eldenRing: {
+        audio: 'elden', label: 'ELDEN RING', subtitle: 'ELDEN RING · 黄金秩序', title: '赐福指引着任务', text: '3 个任务进行中 · 今日已完成 7 单', badge: 'LV.4', level: '✦ Lv.4',
+        stageBg: 'radial-gradient(circle at 72% 18%,#4a3f29,#1c211f 46%,#0d1118)'
+      },
+      minecraft: {
+        audio: 'minecraft', label: 'MINECRAFT', subtitle: 'MINECRAFT · 方块远征', title: '装备齐全，开始探索', text: '3 个任务进行中 · 今日已完成 7 单', badge: 'LV.4', level: '💎 Lv.4',
+        stageBg: 'linear-gradient(#78c8f5,#e5f6ff 68%,#7b4f29 68%)'
+      }
+    };
+
+    const audioCache = new Map();
+    let activeTheme = 'eldenRing';
+    let currentAudio = null;
+    let scanTimer = null;
+
+    function avatarSvg(theme, seed = 0, large = false) {
+      const border = {
+        rose:'#b9183f', sanrio:'#f1a5c4', spiderverse:'#090b0f', eldenRing:'#b99652', minecraft:'#2b2721'
+      }[theme];
+      const fills = {
+        rose:'#fff1f4', sanrio:'#fff1f8', spiderverse:'#e2f2ff', eldenRing:'#343127', minecraft:'#e8d8af'
+      };
+      let art = '';
+      if (theme === 'rose') {
+        art = `<g fill="none" stroke-linecap="square"><circle cx="50" cy="50" r="29" stroke="#b9183f" stroke-width="4" stroke-dasharray="105 38"/><circle cx="50" cy="50" r="21" stroke="#c6a26a" stroke-width="3" stroke-dasharray="44 12"/><path d="M25 73L73 25M37 80L81 36" stroke="#d53a5c" stroke-width="2"/></g>`;
+      } else if (theme === 'sanrio') {
+        const kinds = [
+          `<path d="M25 39L31 21L40 35M75 39L69 21L60 35" fill="#fff" stroke="#59444d" stroke-width="4"/><circle cx="50" cy="54" r="28" fill="#fff" stroke="#59444d" stroke-width="3"/><g transform="translate(72 29)"><path d="M0 0C-18-17-31-4 0 6ZM0 0C18-17 31-4 0 6Z" fill="#ed5c93"/><circle r="4.5" fill="#ed5c93"/></g>`,
+          `<path d="M24 40L31 20L41 34L50 26L59 34L69 20L76 40Z" fill="#2d2735"/><ellipse cx="50" cy="54" rx="27" ry="31" fill="#fff1f6" stroke="#59444d" stroke-width="3"/>`,
+          `<ellipse cx="25" cy="49" rx="10" ry="27" fill="#92d7f1"/><ellipse cx="75" cy="49" rx="10" ry="27" fill="#92d7f1"/><ellipse cx="50" cy="53" rx="29" ry="28" fill="#d9f4ff" stroke="#59444d" stroke-width="3"/>`,
+          `<circle cx="50" cy="54" r="30" fill="#f5a6c7" stroke="#59444d" stroke-width="3"/><path d="M23 42L18 22L35 34M77 42L82 22L65 34" fill="none" stroke="#f5a6c7" stroke-width="9"/><circle cx="50" cy="57" r="18" fill="#fffafc"/>`
+        ];
+        art = `${kinds[seed % 4]}<ellipse cx="41" cy="54" rx="3.5" ry="5.5" fill="#3d3038"/><ellipse cx="59" cy="54" rx="3.5" ry="5.5" fill="#3d3038"/><ellipse cx="50" cy="64" rx="5" ry="3.2" fill="#ffc75a"/>`;
+      } else if (theme === 'spiderverse') {
+        const palettes = [['#1768d5','#eb2f64'],['#ffffff','#eb2f64'],['#20242d','#f4f6fa'],['#473a78','#52d9ee']];
+        const p = palettes[seed % 4];
+        art = `<path d="M50 19Q22 24 24 56Q30 77 50 82Q70 77 76 56Q78 24 50 19Z" fill="${p[0]}" stroke="#090b0f" stroke-width="5"/><path d="M30 48Q50 34 70 48Q66 70 50 74Q34 70 30 48Z" fill="${p[1]}" stroke="#090b0f" stroke-width="4"/><path d="M47 51Q38 40 31 49Q38 60 48 56ZM53 51Q62 40 69 49Q62 60 52 56Z" fill="#fff" stroke="#090b0f" stroke-width="3"/>`;
+      } else if (theme === 'eldenRing') {
+        art = `<circle cx="50" cy="50" r="31" fill="#d0aa55" opacity=".12"/><g fill="none" stroke="#d0aa55" stroke-width="4"><circle cx="50" cy="50" r="27"/><ellipse cx="50" cy="50" rx="31" ry="43" transform="rotate(-18 50 50)"/><ellipse cx="50" cy="50" rx="31" ry="43" transform="rotate(22 50 50)"/><path d="M50 20V82M36 39H64M38 61H62"/></g><circle cx="50" cy="50" r="4" fill="#f5dd9a"/>`;
+      } else {
+        const mats = ['#9b6b3d','#7d8388','#d7dde2', seed % 2 ? '#d7a737' : '#50d6e7'];
+        const m = mats[Math.min(seed, 3)];
+        art = `${seed===3?'<circle cx="50" cy="50" r="36" fill="#7149b9" opacity=".26"/>':''}<g stroke="#28251f" stroke-width="3"><path d="M23 77L67 30" stroke="#745033" stroke-width="7"/><path d="M35 24Q58 18 78 42Q58 34 36 43Z" fill="${m}"/><path d="M29 40H43V72H29ZM57 40H71V72H57Z" fill="${m}" opacity="${seed===3?'.55':'0'}"/></g>`;
+      }
+      const radius = theme === 'sanrio' ? 24 : theme === 'spiderverse' || theme === 'minecraft' ? 3 : 18;
+      const shadow = theme === 'spiderverse' ? `<rect x="5" y="5" width="90" height="90" rx="3" fill="#090b0f"/>` : '';
+      return `<svg viewBox="0 0 100 100" aria-hidden="true">${shadow}<rect x="1.5" y="1.5" width="94" height="94" rx="${radius}" fill="${fills[theme]}" stroke="${border}" stroke-width="${theme==='spiderverse'?5:3}"/>${art}</svg>`;
+    }
+
+    function stageArt(theme) {
+      if (theme === 'eldenRing') {
+        return `<svg viewBox="0 0 650 300" preserveAspectRatio="xMidYMid slice">
+          <defs><radialGradient id="st-e"><stop stop-color="#5e4a26"/><stop offset=".45" stop-color="#22231e"/><stop offset="1" stop-color="#090d14"/></radialGradient><filter id="st-eg"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+          <rect width="650" height="300" fill="url(#st-e)"/>
+          <g transform="translate(490 145) rotate(-18)" fill="none" filter="url(#st-eg)">
+            <circle r="105" stroke="#f1d78d" stroke-width="7" opacity=".9"/><circle r="90" stroke="#d1a954" stroke-width="3"/>
+            <ellipse rx="112" ry="168" stroke="#ffe8aa" stroke-width="6" transform="rotate(-22)"/><ellipse rx="112" ry="168" stroke="#cda34e" stroke-width="5" transform="rotate(24)"/>
+            <path d="M0-145V148M-54-38H54M-50 24H50M-59-92V-12M59-92V-12" stroke="#f4dea3" stroke-width="5"/>
+          </g>
+          <g stroke="#d8b45f" fill="none" opacity=".32" filter="url(#st-eg)"><path d="M435 270V105M435 150L330 75M435 180L545 92M435 215L310 135M435 240L565 150" stroke-width="6"/></g>
+          <path d="M0 268H70V242H112V265H160V224H210V272H270V248H320V300H0Z" fill="#090b0e"/>
+          <g fill="#f3d78a"><circle cx="76" cy="58" r="2"/><circle cx="160" cy="120" r="1.4"/><circle cx="300" cy="55" r="1.7"/><circle cx="594" cy="220" r="2"/></g>
+        </svg>`;
+      }
+      if (theme === 'spiderverse') {
+        return `<svg viewBox="0 0 650 300" preserveAspectRatio="xMidYMid slice">
+          <defs><pattern id="st-dots" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.4" fill="#11151c" opacity=".19"/></pattern><pattern id="st-pink" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.5" fill="#eb2f64" opacity=".25"/></pattern></defs>
+          <rect width="650" height="300" fill="#f8f2e8"/><path d="M300 0H650V300Z" fill="#4ec3ea" opacity=".25"/><path d="M0 0H230L0 225Z" fill="#eb2f64" opacity=".22"/><path d="M470 0H610L528 170H385Z" fill="url(#st-dots)"/><path d="M0 235L650 60V300H0Z" fill="url(#st-pink)"/>
+          <g stroke="#11151c" stroke-width="3" opacity=".28"><path d="M20 300L130 0M20 300L330 20M20 300L560 90M20 300L640 210"/></g>
+          <g transform="translate(530 138)"><path d="M0-83Q-80-62-68 24Q-47 80 0 90Q47 80 68 24Q80-62 0-83Z" fill="#1768d5" stroke="#090b0f" stroke-width="8"/><path d="M-55-10Q0-36 55-10Q43 51 0 66Q-43 51-55-10Z" fill="#eb2f64" stroke="#090b0f" stroke-width="7"/><path d="M-10 2Q-28-18-49 0Q-35 20-11 12ZM10 2Q28-18 49 0Q35 20 11 12Z" fill="#fff" stroke="#090b0f" stroke-width="5"/></g>
+          <g transform="translate(395 185) scale(.62) rotate(7)"><path d="M0-80Q-72-60-61 22Q-42 72 0 82Q42 72 61 22Q72-60 0-80Z" fill="#fff" stroke="#090b0f" stroke-width="10"/><path d="M-51-8Q0-32 51-8Q40 46 0 60Q-40 46-51-8Z" fill="#eb2f64" stroke="#090b0f" stroke-width="8"/><path d="M-9 2Q-26-17-45-1Q-32 18-10 11ZM9 2Q26-17 45-1Q32 18 10 11Z" fill="#fff" stroke="#090b0f" stroke-width="6"/></g>
+          <g transform="translate(55 75) rotate(-6)"><path d="M0 0H165L180 45H143L115 83L101 45H0Z" fill="#fffdf4" stroke="#11151c" stroke-width="8"/><text x="20" y="35" font-family="Impact,sans-serif" font-size="34" fill="#eb2f64">THWIP!</text></g>
+        </svg>`;
+      }
+      if (theme === 'sanrio') {
+        return `<svg viewBox="0 0 650 300" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="st-sky" x2="0" y2="1"><stop stop-color="#fff7d8"/><stop offset="1" stop-color="#dff5ff"/></linearGradient><pattern id="st-candy" width="46" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(-25)"><rect width="16" height="46" fill="#8bd6ed" opacity=".17"/><rect x="29" width="9" height="46" fill="#eb6e9f" opacity=".14"/></pattern></defs><rect width="650" height="300" fill="url(#st-sky)"/><rect y="222" width="650" height="78" fill="url(#st-candy)"/>
+          <g fill="#fff" opacity=".88"><ellipse cx="105" cy="62" rx="90" ry="32"/><ellipse cx="170" cy="48" rx="63" ry="42"/><ellipse cx="560" cy="69" rx="105" ry="38"/><ellipse cx="500" cy="50" rx="70" ry="45"/></g>
+          <g transform="translate(530 132)"><path d="M-70-45L-42-105L-13-64M70-45L42-105L13-64" fill="#fff" stroke="#59434d" stroke-width="6"/><ellipse rx="73" ry="66" fill="#fff" stroke="#59434d" stroke-width="6"/><ellipse cx="-25" cy="-4" rx="7" ry="11" fill="#3a3036"/><ellipse cx="25" cy="-4" rx="7" ry="11" fill="#3a3036"/><ellipse cy="16" rx="11" ry="7" fill="#ffc75a"/><g transform="translate(56 -50) rotate(8)"><path d="M0 0C-31-31-54-6 0 10ZM0 0C31-31 54-6 0 10Z" fill="#eb5b92"/><circle cy="5" r="8"/></g></g>
+          <g transform="translate(165 150)"><path d="M-57-32L-29-94L-11-55L0-71L11-55L29-94L57-32Z" fill="#2d2735"/><ellipse cy="7" rx="53" ry="62" fill="#fff0f6" stroke="#59434d" stroke-width="6"/><ellipse cx="-19" cy="-4" rx="6" ry="10" fill="#352b32"/><ellipse cx="19" cy="-4" rx="6" ry="10" fill="#352b32"/><ellipse cy="18" rx="11" ry="6" fill="#ffc75a"/><path d="M-82-48C-125-98-146-51-98-25" fill="none" stroke="#ee5a92" stroke-width="13"/></g>
+          <g fill="#ee5a92"><circle cx="315" cy="55" r="7"/><circle cx="60" cy="188" r="5"/></g><g fill="#ffc85a"><path d="M325 150l8 16 18 3-13 13 3 18-16-9-16 9 3-18-13-13 18-3z"/></g></svg>`;
+      }
+      if (theme === 'minecraft') {
+        return `<svg viewBox="0 0 650 300" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="st-mcs" x2="0" y2="1"><stop stop-color="#68bcec"/><stop offset=".7" stop-color="#dff5ff"/></linearGradient><pattern id="st-mcd" width="38" height="32" patternUnits="userSpaceOnUse"><rect width="38" height="32" fill="#855624"/><rect width="15" height="7" fill="#a36e32" opacity=".75"/><rect x="22" y="13" width="12" height="8" fill="#5f3d20" opacity=".75"/><rect x="5" y="24" width="20" height="7" fill="#6f4723" opacity=".75"/></pattern></defs><rect width="650" height="300" fill="url(#st-mcs)"/><g fill="#fff"><rect x="38" y="54" width="135" height="24"/><rect x="68" y="32" width="88" height="28"/><rect x="161" y="70" width="98" height="22"/><rect x="492" y="47" width="125" height="25"/><rect x="535" y="23" width="76" height="29"/></g><rect y="234" width="650" height="66" fill="url(#st-mcd)"/><path d="M0 222H35V234H75V222H112V234H156V222H198V234H244V222H290V234H336V222H382V234H430V222H477V234H525V222H577V234H650V248H0Z" fill="#5faf42"/><path d="M0 234H650V244H0Z" fill="#3b772b"/>
+          <g transform="translate(555 92)"><rect width="48" height="45" fill="#15141a"/><rect x="10" y="56" width="28" height="92" fill="#15141a"/><rect x="7" y="148" width="9" height="64" fill="#15141a"/><rect x="31" y="148" width="9" height="64" fill="#15141a"/><rect x="-13" y="64" width="8" height="81" fill="#15141a"/><rect x="53" y="64" width="8" height="81" fill="#15141a"/><rect x="9" y="21" width="12" height="4" fill="#d568f4"/><rect x="28" y="21" width="12" height="4" fill="#d568f4"/></g>
+          <g transform="translate(72 86)" fill="#19151e"><rect x="35" y="17" width="62" height="32"/><rect x="-23" y="0" width="58" height="14"/><rect x="95" y="0" width="58" height="14"/><rect x="-4" y="13" width="32" height="11"/><rect x="101" y="13" width="32" height="11"/><rect x="45" y="20" width="8" height="4" fill="#d568f4"/><rect x="77" y="20" width="8" height="4" fill="#d568f4"/></g></svg>`;
+      }
+      return `<svg viewBox="0 0 650 300" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="st-rose" x2="0" y2="1"><stop stop-color="#fffbf8"/><stop offset="1" stop-color="#f7dfe6"/></linearGradient><linearGradient id="st-rb"><stop stop-color="#b9183f" stop-opacity=".09"/><stop offset="1" stop-color="#c7a16a" stop-opacity=".28"/></linearGradient></defs><rect width="650" height="300" fill="url(#st-rose)"/><path d="M390 0H650V190L552 142Z" fill="url(#st-rb)"/><g transform="translate(525 148) rotate(36)" fill="none"><rect x="-131" y="-131" width="262" height="262" stroke="#bd1f43" stroke-width="11" opacity=".18"/><rect x="-104" y="-104" width="208" height="208" stroke="#c49c62" stroke-width="4" opacity=".38"/><rect x="-73" y="-73" width="146" height="146" stroke="#bd1f43" stroke-width="3" opacity=".28"/><circle r="152" stroke="#d43b60" stroke-width="4" opacity=".35" stroke-dasharray="190 60"/><circle r="178" stroke="#c6a26a" stroke-width="2" opacity=".42" stroke-dasharray="50 15"/></g><path d="M0 0H650" stroke="#c49c62" stroke-width="4" opacity=".42"/><g fill="#b9183f" opacity=".10"><path d="M0 240L650 35V83L0 285Z"/></g><g fill="#c49c62" opacity=".25"><circle cx="80" cy="210" r="58"/><circle cx="175" cy="238" r="34"/></g></svg>`;
+    }
+
+    function setTheme(theme, withSound = false) {
+      if (!meta[theme]) return;
+      activeTheme = theme;
+      document.body.dataset.theme = theme;
+      const m = meta[theme];
+      document.querySelectorAll('.theme-tab').forEach(b => b.classList.toggle('active', b.dataset.pick === theme));
+      document.getElementById('themeSubtitle').textContent = m.subtitle;
+      document.getElementById('summaryTitle').textContent = m.title;
+      document.getElementById('summaryText').textContent = m.text;
+      document.getElementById('summaryBadge').textContent = m.badge;
+      document.getElementById('taskLevel').textContent = m.level;
+      document.getElementById('artLabel').textContent = m.label;
+      document.getElementById('artStage').style.setProperty('--stage-bg', m.stageBg);
+      document.getElementById('artStage').innerHTML = stageArt(theme);
+      document.getElementById('headAvatar').innerHTML = avatarSvg(theme, 0, true);
+      document.getElementById('mainAvatar').innerHTML = avatarSvg(theme, theme === 'minecraft' ? 3 : 0, true);
+      document.getElementById('miniAvatarA').innerHTML = avatarSvg(theme, 1, true);
+      document.getElementById('miniAvatarB').innerHTML = avatarSvg(theme, 2, true);
+      document.getElementById('avatarRow').innerHTML = [0,1,2,3].map(i => `<div class="avatar-sample">${avatarSvg(theme, i, true)}</div>`).join('');
+      if (withSound) playSound('theme_switch');
+      logEvent(`切换主题：<b>${m.label}</b>；角色、卡片、按钮材质和音效包同步更新。`);
+    }
+
+    function logEvent(html) {
+      document.getElementById('eventLog').innerHTML = `<b>${new Date().toLocaleTimeString('zh-CN', {hour12:false})}</b> · ${html}`;
+    }
+
+    function playSound(effect, label) {
+      const theme = meta[activeTheme].audio;
+      const key = `${theme}/${effect}`;
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+      }
+      let audio = audioCache.get(key);
+      if (!audio) {
+        audio = new Audio(`../assets/audio/${theme}/${effect}.wav`);
+        audio.preload = 'auto';
+        audioCache.set(key, audio);
+      }
+      currentAudio = audio;
+      audio.currentTime = 0;
+      audio.play().catch(() => {
+        logEvent(`浏览器阻止了自动播放：请再次点击 <b>${label || effect}</b>。`);
+      });
+      document.querySelectorAll('.sound-btn').forEach(b => b.classList.toggle('playing', b.dataset.sound === effect));
+      setTimeout(() => document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('playing')), 520);
+      logEvent(`正在播放：<b>${label || effect}</b> · assets/audio/${theme}/${effect}.wav`);
+    }
+
+    function updateScreenState(state) {
+      const notify = document.getElementById('timeNotify');
+      const arrive = document.getElementById('timeArrive');
+      const leave = document.getElementById('timeLeave');
+      const status = document.getElementById('taskStatus');
+      const sentence = document.getElementById('sentence');
+      const nodes = [...document.querySelectorAll('#timeline .node')];
+      nodes.forEach(n => n.classList.remove('done'));
+      if (state === 'reset') {
+        notify.textContent = '----'; arrive.textContent = '----'; leave.textContent = '----';
+        status.textContent = '待接通知'; nodes[0].classList.add('done');
+        sentence.innerHTML = '<b>自动复制：</b>到岗确认后将在这里生成短句。';
+      } else if (state === 'notify') {
+        notify.textContent = '0558'; arrive.textContent = '----'; leave.textContent = '----';
+        status.textContent = '已接通知'; nodes[0].classList.add('done');
+        sentence.innerHTML = '<b>等待到岗：</b>0558 已记录调度通知，机位 568A。';
+      } else if (state === 'arrive') {
+        notify.textContent = '0558'; arrive.textContent = '0601'; leave.textContent = '----';
+        status.textContent = '已到岗'; nodes[0].classList.add('done'); nodes[1].classList.add('done'); nodes[2].classList.add('done');
+        sentence.innerHTML = '<b>自动复制：</b>2026年12月19日0558时接调度通知，前往568A登机口进行溢出行李安检，0601时到达现场。';
+      } else if (state === 'leave') {
+        notify.textContent = '0558'; arrive.textContent = '0601'; leave.textContent = '0644';
+        status.textContent = '已撤岗'; nodes.forEach(n => n.classList.add('done'));
+        sentence.innerHTML = '<b>台账就绪：</b>0642 时开箱检查完毕，0644 时撤岗；可继续人工复核。';
+      }
+    }
+
+    document.getElementById('themeTabs').addEventListener('click', e => {
+      const button = e.target.closest('[data-pick]');
+      if (button) setTheme(button.dataset.pick, true);
+    });
+    document.addEventListener('click', e => {
+      const soundEl = e.target.closest('[data-sound]');
+      if (!soundEl) return;
+      const effect = soundEl.dataset.sound;
+      if (!document.body.dataset.theme) return;
+      // Delay theme switch sound slightly so setTheme can update active theme first.
+      if (soundEl.classList.contains('gear') || soundEl.classList.contains('nav-item')) {
+        playSound(effect, soundEl.textContent.trim());
+      } else if (!['notifyBtn','arriveBtn','scanBtn','leaveBtn'].includes(soundEl.id)) {
+        playSound(effect, soundEl.textContent.trim());
+      }
+    });
+
+    document.getElementById('notifyBtn').addEventListener('click', () => {
+      updateScreenState('notify');
+      playSound('notify', '通知时间');
+    });
+    document.getElementById('arriveBtn').addEventListener('click', () => {
+      updateScreenState('arrive');
+      playSound('arrive', '到岗时间');
+    });
+    document.getElementById('leaveBtn').addEventListener('click', () => {
+      updateScreenState('leave');
+      playSound('leave', '撤岗时间');
+    });
+    document.getElementById('scanBtn').addEventListener('click', () => {
+      clearTimeout(scanTimer);
+      document.getElementById('taskStatus').textContent = '正在识别…';
+      playSound('scan_start', '开始识别');
+      scanTimer = setTimeout(() => {
+        document.getElementById('taskStatus').textContent = '识别已回填';
+        playSound('scan_ok', '识别成功');
+      }, 850);
+    });
+
+    const queryTheme = new URLSearchParams(location.search).get('theme');
+    setTheme(meta[queryTheme] ? queryTheme : 'eldenRing');
+    updateScreenState('arrive');
+  </script>
+</body>
+</html>
