@@ -14,7 +14,7 @@ class TeachingModePage extends StatefulWidget {
 class _TeachingModePageState extends State<TeachingModePage> {
   static const List<_TeachingStep> _steps = <_TeachingStep>[
     _TeachingStep(
-      icon: '03',
+      icon: '01',
       title: '新建任务并选择机位',
       body:
           '从空白机位开始，使用 -10 / -1 / +1 / +10 选择 5XX，'
@@ -22,7 +22,7 @@ class _TeachingModePageState extends State<TeachingModePage> {
       action: '起点是空机位，不再继承上一单机位。',
     ),
     _TeachingStep(
-      icon: '01',
+      icon: '02',
       title: '记录通知时间',
       body:
           '接调度通知后点击“通知”并二次确认。系统取手机当前时间，'
@@ -30,7 +30,7 @@ class _TeachingModePageState extends State<TeachingModePage> {
       action: '弹窗会显示当前机位和航班号，先核对再确认。',
     ),
     _TeachingStep(
-      icon: '02',
+      icon: '03',
       title: '记录到场并自动复制短句',
       body:
           '到场确认后自动写入剪贴板；之后修改机位或任务类型，'

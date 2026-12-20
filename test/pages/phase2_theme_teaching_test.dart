@@ -96,6 +96,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 / 7'), findsOneWidget);
+    expect(find.text('01'), findsOneWidget);
     expect(find.text('新建任务并选择机位'), findsOneWidget);
     expect(find.byKey(const Key('teaching-prev')), findsOneWidget);
 
@@ -103,6 +104,16 @@ void main() {
       await tester.tap(find.byKey(const Key('teaching-next')));
       await tester.pumpAndSettle();
       expect(find.text('${step + 1} / 7'), findsOneWidget);
+      expect(
+        find.text('${step + 1}'.padLeft(2, '0')),
+        findsOneWidget,
+      );
+      if (step == 1) {
+        expect(find.text('记录通知时间'), findsOneWidget);
+      }
+      if (step == 2) {
+        expect(find.text('记录到场并自动复制短句'), findsOneWidget);
+      }
     }
     expect(find.text('统计与 PDF 导出'), findsOneWidget);
 
