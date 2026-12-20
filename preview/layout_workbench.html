@@ -182,7 +182,7 @@
       margin: 14px 0 8px; color: #d5e1ee; font-size: 10px; font-weight: 800;
     }
     .asset-subtitle span { margin-left: 5px; color: #718398; font-size: 8px; font-weight: 600; }
-    .sound-pack-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .sound-pack-row { display: grid; grid-template-columns: 1fr; gap: 6px; }
     .sound-pack {
       min-height: 42px; padding: 8px; border-radius: 9px;
       color: #aebdce; background: rgba(255,255,255,.025);
@@ -398,13 +398,11 @@
       </section>
 
       <section class="section">
-        <h2 class="section-title">音效包 <span>三屏同步</span></h2>
+        <h2 class="section-title">通用音效 <span>低调 · 轻量 · 可区分</span></h2>
         <div class="sound-pack-row" id="soundPackSelector">
-          <button class="sound-pack active" data-sound-pack="theme">主题原创合成音</button>
-          <button class="sound-pack" data-sound-pack="overwatch">守望高光提取音</button>
-          <button class="sound-pack" data-sound-pack="recorded">本次实录音效</button>
+          <button class="sound-pack active" data-sound-pack="theme">低调通用音效</button>
         </div>
-        <div class="selected-asset" id="selectedSoundPack">当前：<b>主题原创合成音</b></div>
+        <div class="selected-asset" id="selectedSoundPack">当前：<b>低调通用音效</b></div>
         <div class="sound-bank" id="overwatchSoundBank"></div>
       </section>
 
@@ -816,10 +814,7 @@
         currentAssets().cartoonData = '';
       }
     }
-    const requestedSoundPack = initialParams.get('soundPack');
-    if (['overwatch', 'recorded', 'theme'].includes(requestedSoundPack)) {
-      state.soundPack = requestedSoundPack;
-    }
+    state.soundPack = 'theme';
     if (initialParams.get('cartoonLayer') === 'front' && currentAssets().cartoonPath) {
       currentAssets().cartoonForeground = true;
     }
@@ -975,16 +970,14 @@
       theme_switch: '主题切换',
     };
 
-    function soundPackLabel(pack = state.soundPack) {
-      if (pack === 'overwatch') return '守望先锋本地高光提取音';
-      if (pack === 'recorded') return '本次本机实录音效';
-      return '主题原创合成音';
+    function soundPackLabel() {
+      return '低调通用音效';
     }
 
     function localSoundPack() {
-      return state.soundPack === 'overwatch' || state.soundPack === 'recorded'
-        ? ASSET_LIBRARY[state.soundPack]
-        : null;
+      return {
+        audio: Object.keys(OVERWATCH_AUDIO_LABELS).map(effect => ({ effect })),
+      };
     }
 
     function renderSoundPack() {
@@ -995,10 +988,6 @@
         `当前：<b>${soundPackLabel()}</b>`;
       const audio = localSoundPack()?.audio || [];
       const host = document.getElementById('overwatchSoundBank');
-      if (!audio.length) {
-        host.innerHTML = '<div class="selected-asset" style="grid-column:1/-1">切到“守望高光提取音”或“本次实录音效”后，可在这里逐项试听 17 个声音。</div>';
-        return;
-      }
       host.innerHTML = audio.map(item => `
         <button data-ow-sound="${item.effect}">
           ▶ ${OVERWATCH_AUDIO_LABELS[item.effect] || item.effect}
@@ -1010,12 +999,11 @@
     }
 
     function playWorkbenchSound(effect) {
-      if (!localSoundPack()) return;
       if (previewAudio) {
         previewAudio.pause();
         previewAudio.currentTime = 0;
       }
-      previewAudio = new Audio(`asset_library/${state.soundPack}/audio/${effect}.wav`);
+      previewAudio = new Audio(`../assets/audio/rose/${effect}.wav`);
       previewAudio.volume = 0.82;
       const button = document.querySelector(`[data-ow-sound="${effect}"]`);
       if (button) button.classList.add('playing');
@@ -1031,7 +1019,7 @@
         persist();
         renderSoundPack();
         sendSettings();
-        if (state.soundPack !== 'theme') playWorkbenchSound('theme_switch');
+        playWorkbenchSound('theme_switch');
       });
     });
 

@@ -533,7 +533,142 @@ def minecraft_sound(effect: str) -> list[float]:
     return buffer
 
 
-def finalize(samples: list[float]) -> list[float]:
+SUBTLE_PROFILES = {
+    "rose": {"pitch": 1.00, "length": 1.00, "wave": "sine", "harmonic": 0.12, "tint": "clean"},
+    "sanrio": {"pitch": 1.035, "length": 0.96, "wave": "sine", "harmonic": 0.22, "tint": "bell"},
+    "spiderverse": {"pitch": 0.965, "length": 0.92, "wave": "triangle", "harmonic": 0.06, "tint": "pluck"},
+    "elden": {"pitch": 0.92, "length": 1.12, "wave": "sine", "harmonic": 0.05, "tint": "warm"},
+    "minecraft": {"pitch": 0.985, "length": 0.88, "wave": "triangle", "harmonic": 0.04, "tint": "tap"},
+}
+
+
+def subtle_sound(effect: str, theme: str = "rose") -> list[float]:
+    """Restrained common UI language with small, recognizable theme tints."""
+    profile = SUBTLE_PROFILES[theme]
+    durations = {
+        "new_task": 0.44,
+        "notify": 0.30,
+        "arrive": 0.36,
+        "leave": 0.36,
+        "edit_time": 0.18,
+        "copy_sentence": 0.24,
+        "scan_start": 0.34,
+        "scan_ok": 0.36,
+        "scan_fail": 0.34,
+        "shutter": 0.16,
+        "battery_ok": 0.34,
+        "wechat_sent": 0.40,
+        "pdf_done": 0.56,
+        "warn_reset_delete": 0.42,
+        "teach_next": 0.20,
+        "teach_prev": 0.20,
+        "theme_switch": 0.38,
+    }
+    buffer = blank(durations[effect] * profile["length"])
+
+    def note(
+        start: float,
+        hz: float,
+        length: float,
+        gain: float = 0.42,
+        wave_type: str = "sine",
+    ) -> None:
+        pitched = hz * profile["pitch"]
+        actual_wave = profile["wave"] if wave_type == "sine" else wave_type
+        add(
+            buffer,
+            start,
+            tone(pitched, length, actual_wave, attack=0.008, decay=11),
+            gain,
+        )
+        add(
+            buffer,
+            start,
+            tone(pitched * 2, min(length, 0.18), "sine", attack=0.008, decay=16),
+            gain * profile["harmonic"],
+        )
+        if profile["tint"] == "warm":
+            add(
+                buffer,
+                start,
+                tone(pitched * 0.5, length, "sine", attack=0.012, decay=9),
+                gain * 0.075,
+            )
+        elif profile["tint"] == "bell":
+            add(
+                buffer,
+                start,
+                fm_tone(pitched * 2, min(length, 0.2), ratio=2.0, index=0.55, decay=18),
+                gain * 0.055,
+            )
+        elif profile["tint"] == "tap":
+            add(
+                buffer,
+                start,
+                noisy(min(length, 0.035), lowpass=0.42, decay=88, seed=210 + int(pitched)),
+                gain * 0.095,
+            )
+
+    if effect == "new_task":
+        note(0.00, 392.0, 0.24, 0.42)
+        note(0.12, 523.25, 0.28, 0.36)
+    elif effect == "notify":
+        add(buffer, 0, noisy(0.045, lowpass=0.3, decay=76, seed=100), 0.22)
+        note(0.035, 659.25, 0.20, 0.38)
+    elif effect == "arrive":
+        note(0.00, 440.0, 0.24, 0.36)
+        note(0.11, 659.25, 0.25, 0.34)
+    elif effect == "leave":
+        note(0.00, 523.25, 0.22, 0.36)
+        note(0.11, 392.0, 0.25, 0.34)
+    elif effect == "edit_time":
+        add(buffer, 0, noisy(0.035, lowpass=0.32, decay=92, seed=101), 0.42)
+        note(0.045, 987.77, 0.10, 0.26)
+    elif effect == "copy_sentence":
+        note(0.00, 1046.5, 0.10, 0.26)
+        note(0.095, 1318.51, 0.12, 0.24)
+    elif effect == "scan_start":
+        add(buffer, 0, sweep(480, 760, 0.30, decay=4.8), 0.38)
+        add(buffer, 0, noisy(0.16, lowpass=0.5, decay=18, seed=102), 0.09)
+    elif effect == "scan_ok":
+        note(0.00, 659.25, 0.20, 0.32)
+        note(0.115, 880.0, 0.23, 0.34)
+    elif effect == "scan_fail":
+        note(0.00, 293.66, 0.20, 0.34, "triangle")
+        note(0.12, 246.94, 0.20, 0.32, "triangle")
+    elif effect == "shutter":
+        add(buffer, 0, noisy(0.06, lowpass=0.24, decay=78, seed=103), 0.64)
+        add(buffer, 0.015, tone(1760, 0.035, "sine", attack=0.002, decay=80), 0.22)
+    elif effect == "battery_ok":
+        note(0.00, 783.99, 0.17, 0.33)
+        note(0.105, 987.77, 0.20, 0.32)
+    elif effect == "wechat_sent":
+        note(0.00, 659.25, 0.13, 0.28)
+        note(0.085, 783.99, 0.15, 0.29)
+        note(0.18, 987.77, 0.20, 0.31)
+    elif effect == "pdf_done":
+        for index, hz in enumerate((523.25, 659.25, 783.99, 1046.5)):
+            note(index * 0.095, hz, 0.23, 0.27 if index < 3 else 0.34)
+    elif effect == "warn_reset_delete":
+        note(0.00, 164.81, 0.22, 0.40, "triangle")
+        note(0.14, 146.83, 0.24, 0.38, "triangle")
+        add(buffer, 0, noisy(0.11, lowpass=0.2, decay=34, seed=104), 0.14)
+    elif effect == "teach_next":
+        note(0.00, 880.0, 0.16, 0.30)
+        add(buffer, 0, noisy(0.025, lowpass=0.34, decay=110, seed=105), 0.12)
+    elif effect == "teach_prev":
+        note(0.00, 659.25, 0.16, 0.30)
+        add(buffer, 0, noisy(0.025, lowpass=0.34, decay=110, seed=106), 0.12)
+    else:
+        add(buffer, 0, sweep(360, 640, 0.30, decay=4.5), 0.28)
+        add(buffer, 0.02, noisy(0.22, lowpass=0.62, decay=13, seed=107), 0.10)
+        note(0.16, 659.25, 0.18, 0.25)
+    if profile["tint"] == "pluck":
+        add(buffer, 0, noisy(0.035, lowpass=0.5, decay=82, seed=311), 0.045)
+    return buffer
+
+
+def finalize(samples: list[float], target_peak: float = 0.82) -> list[float]:
     if not samples:
         return [0.0]
     fade = min(int(0.012 * SAMPLE_RATE), len(samples) // 4)
@@ -542,11 +677,11 @@ def finalize(samples: list[float]) -> list[float]:
         samples[index] *= gain
         samples[-1 - index] *= gain
     peak = max(0.001, max(abs(value) for value in samples))
-    scale = 0.82 / peak
+    scale = target_peak / peak
     return [max(-0.95, min(0.95, value * scale)) for value in samples]
 
 
-def write_wave(path: Path, samples: list[float]) -> None:
+def write_wave(path: Path, samples: list[float], target_peak: float = 0.82) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(path), "wb") as handle:
         handle.setnchannels(1)
@@ -555,7 +690,7 @@ def write_wave(path: Path, samples: list[float]) -> None:
         handle.writeframes(
             b"".join(
                 struct.pack("<h", int(value * 32767))
-                for value in finalize(samples)
+                for value in finalize(samples, target_peak)
             )
         )
 
@@ -571,12 +706,12 @@ GENERATORS = {
 
 def main() -> None:
     generated = 0
-    for theme, generator in GENERATORS.items():
+    for theme in GENERATORS:
         for effect in EFFECTS:
             path = OUTPUT_ROOT / theme / f"{effect}.wav"
-            write_wave(path, generator(effect))
+            write_wave(path, subtle_sound(effect, theme), target_peak=0.64)
             generated += 1
-    print(f"generated {generated} original WAV files under {OUTPUT_ROOT}")
+    print(f"generated {generated} restrained neutral WAV files under {OUTPUT_ROOT}")
 
 
 if __name__ == "__main__":

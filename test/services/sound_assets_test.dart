@@ -53,4 +53,22 @@ void main() {
       }
     }
   });
+
+  test('restrained UI sounds keep audible per-theme differentiation', () {
+    for (final UiSoundEffect effect in effects) {
+      final List<int> reference = File(
+        'assets/audio/rose/${effect.fileName}.wav',
+      ).readAsBytesSync();
+      for (final String theme in themes.skip(1)) {
+        final List<int> current = File(
+          'assets/audio/$theme/${effect.fileName}.wav',
+        ).readAsBytesSync();
+        expect(
+          current,
+          isNot(orderedEquals(reference)),
+          reason: '$theme/${effect.fileName}.wav needs a subtle theme tint',
+        );
+      }
+    }
+  });
 }
