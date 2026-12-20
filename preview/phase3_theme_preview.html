@@ -455,6 +455,10 @@
       pointer-events: none; background-position: center;
       background-repeat: no-repeat; background-size: cover;
       opacity: var(--background-opacity, 1);
+      transform:
+        translate(var(--background-x, 0px), var(--background-y, 0px))
+        scale(var(--background-scale, 1.05));
+      transform-origin: center center;
     }
     .custom-background.active { display: block; }
     .has-custom-background .scene { opacity: 0 !important; }
@@ -1395,6 +1399,11 @@
       }
       if (Number.isFinite(Number(settings.backgroundOpacity))) {
         style.setProperty('--background-opacity', String(Number(settings.backgroundOpacity)));
+      }
+      numberVar('--background-x', settings.backgroundX);
+      numberVar('--background-y', settings.backgroundY);
+      if (Number.isFinite(Number(settings.backgroundScale))) {
+        style.setProperty('--background-scale', String(Number(settings.backgroundScale)));
       }
       const backgroundElement = document.getElementById('customBackground');
       const backgroundSource = settings.backgroundData || settings.backgroundAsset;

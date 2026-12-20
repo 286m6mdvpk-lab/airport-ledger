@@ -202,6 +202,13 @@
     }
     .sound-bank button:hover { color: #fff; border-color: #b99348; }
     .sound-bank button.playing { color: #181207; background: var(--gold); border-color: var(--gold); }
+    .completed-sound summary {
+      color: #8fa2b7; cursor: pointer; font-size: 10px;
+      font-weight: 750; list-style: none;
+    }
+    .completed-sound summary::-webkit-details-marker { display: none; }
+    .completed-sound summary::before { content: "▸ "; color: #e2bd64; }
+    .completed-sound[open] summary::before { content: "▾ "; }
 
     .control { margin: 13px 0 0; }
     .control:first-child { margin-top: 0; }
@@ -398,15 +405,6 @@
       </section>
 
       <section class="section">
-        <h2 class="section-title">通用音效 <span>低调 · 轻量 · 可区分</span></h2>
-        <div class="sound-pack-row" id="soundPackSelector">
-          <button class="sound-pack active" data-sound-pack="theme">低调通用音效</button>
-        </div>
-        <div class="selected-asset" id="selectedSoundPack">当前：<b>低调通用音效</b></div>
-        <div class="sound-bank" id="overwatchSoundBank"></div>
-      </section>
-
-      <section class="section">
         <h2 class="section-title">背景图片 <span>风格素材 + 本地高光</span></h2>
         <div class="asset-grid" id="backgroundGallery"></div>
         <div class="asset-subtitle">本地游戏高光背景 <span>8 张 4K 抽帧</span></div>
@@ -414,6 +412,8 @@
         <div class="asset-subtitle">本次本机录制 <span>英雄展示画面</span></div>
         <div class="asset-grid" id="recordedBackgroundGallery"></div>
         <div class="selected-asset" id="selectedBackground">当前：<b>主题默认背景</b></div>
+        <div class="asset-subtitle">背景摆放 <span>缩放、位置与明暗</span></div>
+        <div id="backgroundControls"></div>
         <div class="upload-row">
           <label class="upload-btn">上传我的背景<input type="file" id="backgroundUpload" accept="image/*"></label>
           <button class="upload-btn" id="clearBackground">恢复主题默认</button>
@@ -435,12 +435,23 @@
       </section>
 
       <section class="section">
-        <h2 class="section-title">卡通摆放 <span>位置与层级</span></h2>
+        <h2 class="section-title">图案 / 小卡通摆放 <span>位置与层级</span></h2>
         <div id="cartoonControls"></div>
         <div class="chip-row" id="cartoonLayers">
           <button class="chip active" data-cartoon-layer="back">放在内容后方</button>
           <button class="chip" data-cartoon-layer="front">放在内容前方</button>
         </div>
+      </section>
+
+      <section class="section">
+        <details class="completed-sound">
+          <summary>音效已定稿 · 低调通用 · 点击试听</summary>
+          <div class="sound-pack-row" id="soundPackSelector">
+            <button class="sound-pack active" data-sound-pack="theme">低调通用音效</button>
+          </div>
+          <div class="selected-asset" id="selectedSoundPack">当前：<b>低调通用音效</b></div>
+          <div class="sound-bank" id="overwatchSoundBank"></div>
+        </details>
       </section>
 
       <section class="section">
@@ -556,6 +567,12 @@
       minecraft: { label: 'Minecraft', color: '#65b83e' }
     };
     const ASSET_LIBRARY = window.PREVIEW_ASSET_LIBRARY || { backgrounds: {}, cartoons: {} };
+    const BACKGROUND_PARAMS = [
+      { key: 'backgroundScale', label: '背景缩放', min: 0.9, max: 1.7, step: 0.01, unit: '×' },
+      { key: 'backgroundX', label: '背景横向位置', min: -140, max: 140, step: 1, unit: 'px' },
+      { key: 'backgroundY', label: '背景纵向位置', min: -180, max: 180, step: 1, unit: 'px' },
+      { key: 'backgroundOpacity', label: '背景明暗', min: 0.15, max: 1, step: 0.01, unit: '' },
+    ];
     const CARTOON_PARAMS = [
       { key: 'cartoonSize', label: '卡通大小', min: 42, max: 220, step: 1, unit: 'px' },
       { key: 'cartoonX', label: '卡通横向位置', min: -220, max: 260, step: 1, unit: 'px' },
@@ -573,6 +590,9 @@
         cartoonLabel: '不使用小卡通',
         cartoonPath: '',
         cartoonData: '',
+        backgroundScale: 1.05,
+        backgroundX: 0,
+        backgroundY: 0,
         backgroundOpacity: 1,
         cartoonSize: 96,
         cartoonX: 145,
@@ -880,6 +900,9 @@
         order: layout.order,
         backgroundAsset: assets.backgroundPath,
         backgroundData: assets.backgroundData,
+        backgroundScale: assets.backgroundScale,
+        backgroundX: assets.backgroundX,
+        backgroundY: assets.backgroundY,
         backgroundOpacity: assets.backgroundOpacity,
         cartoonAsset: assets.cartoonPath,
         cartoonData: assets.cartoonData,
@@ -943,6 +966,7 @@
           persist();
           renderThemes();
           renderAssetGalleries();
+          renderBackgroundControls();
           renderCartoonControls();
           sendSettings();
         });
@@ -1195,6 +1219,38 @@
       sendSettings();
     });
 
+    function renderBackgroundControls() {
+      const host = document.getElementById('backgroundControls');
+      const assets = currentAssets();
+      host.innerHTML = BACKGROUND_PARAMS.map(param => {
+        const value = assets[param.key];
+        const percent = ((value - param.min) / (param.max - param.min)) * 100;
+        return `
+          <div class="control">
+            <div class="control-head">
+              <span>${param.label}</span>
+              <output data-background-output="${param.key}">${valueDisplay(param, value)}</output>
+            </div>
+            <input type="range" data-background-param="${param.key}"
+              min="${param.min}" max="${param.max}" step="${param.step}"
+              value="${value}" style="--fill:${percent}%">
+          </div>
+        `;
+      }).join('');
+      host.querySelectorAll('[data-background-param]').forEach(input => {
+        input.addEventListener('input', () => {
+          const param = BACKGROUND_PARAMS.find(item => item.key === input.dataset.backgroundParam);
+          const value = Number(input.value);
+          currentAssets()[param.key] = value;
+          const percent = ((value - param.min) / (param.max - param.min)) * 100;
+          input.style.setProperty('--fill', `${percent}%`);
+          host.querySelector(`[data-background-output="${param.key}"]`).textContent = valueDisplay(param, value);
+          persist();
+          sendSettings();
+        });
+      });
+    }
+
     function renderCartoonRangeControl(param) {
       const value = currentAssets()[param.key];
       const percent = ((value - param.min) / (param.max - param.min)) * 100;
@@ -1381,6 +1437,7 @@
       renderScreenTabs();
       renderSoundPack();
       renderAssetGalleries();
+      renderBackgroundControls();
       renderCartoonControls();
       renderCanvasPresets();
       renderLayoutPresets();
@@ -1509,6 +1566,9 @@
       lines.push(`- 当前主题：${THEMES[state.theme].label}`);
       lines.push(`- 当前音效包：${soundPackLabel()}`);
       lines.push(`- 当前背景：${currentAssets().backgroundLabel || '主题默认背景'}`);
+      lines.push(`- 背景缩放：${Number(currentAssets().backgroundScale).toFixed(2)}×`);
+      lines.push(`- 背景位置：X ${currentAssets().backgroundX}px / Y ${currentAssets().backgroundY}px`);
+      lines.push(`- 背景明暗：${Math.round(currentAssets().backgroundOpacity * 100)}%`);
       lines.push(`- 当前小卡通：${currentAssets().cartoonLabel || '不使用小卡通'}`);
       lines.push(`- 当前正在查看：${SCREENS[state.screen].label}`);
       lines.push(`- 画布：${state.phoneW} × ${state.phoneH}`);

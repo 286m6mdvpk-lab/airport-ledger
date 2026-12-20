@@ -145,6 +145,8 @@ void main() {
     expect(html, contains('recordedCartoonGallery'));
     expect(html, contains('overwatchSoundBank'));
     expect(html, contains('soundPack'));
+    expect(html, contains('backgroundControls'));
+    expect(html, contains('completed-sound'));
   });
 
   test('overwatch highlight asset library is complete and media is valid', () {
