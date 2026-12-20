@@ -251,4 +251,48 @@ void main() {
       expect(data.getUint16(34, Endian.little), 16);
     }
   });
+
+  test('single SwiftUI-style preview includes light, dark and adaptive sounds', () {
+    final File preview = File('preview/apple_ui_preview.html');
+    expect(preview.existsSync(), isTrue);
+    final String html = preview.readAsStringSync();
+    expect(html, contains('data-appearance="light"'));
+    expect(html, contains('深色模式'));
+    expect(html, contains('data-view="home"'));
+    expect(html, contains('data-view="task"'));
+    expect(html, contains('data-view="teaching"'));
+    expect(html, contains('asset_library/apple/audio/'));
+
+    const List<String> effects = <String>[
+      'new_task',
+      'notify',
+      'arrive',
+      'leave',
+      'edit_time',
+      'copy_sentence',
+      'scan_start',
+      'scan_ok',
+      'scan_fail',
+      'shutter',
+      'battery_ok',
+      'wechat_sent',
+      'pdf_done',
+      'warn_reset_delete',
+      'teach_next',
+      'teach_prev',
+      'theme_switch',
+    ];
+    for (final String effect in effects) {
+      final File file = File(
+        'preview/asset_library/apple/audio/$effect.wav',
+      );
+      expect(file.existsSync(), isTrue, reason: file.path);
+      final Uint8List bytes = file.readAsBytesSync();
+      final ByteData data = ByteData.sublistView(bytes);
+      expect(String.fromCharCodes(bytes.take(4)), 'RIFF');
+      expect(data.getUint16(22, Endian.little), 1);
+      expect(data.getUint32(24, Endian.little), 44100);
+      expect(data.getUint16(34, Endian.little), 16);
+    }
+  });
 }

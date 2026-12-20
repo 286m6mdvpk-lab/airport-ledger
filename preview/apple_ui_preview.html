@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>现场安检台账 · SwiftUI 风格界面预览</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0b0c0f;
+      --side: rgba(22, 23, 27, .86);
+      --side-line: rgba(255,255,255,.09);
+      --side-text: #f5f5f7;
+      --side-muted: #989ba5;
+      --blue: #0a84ff;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--side-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC",
+        "Microsoft YaHei UI", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 15% 8%, rgba(10,132,255,.16), transparent 30rem),
+        radial-gradient(circle at 86% 12%, rgba(90,200,250,.08), transparent 26rem),
+        linear-gradient(145deg, #08090c, #111319 56%, #090a0d);
+    }
+    button { font: inherit; }
+    .topbar {
+      height: 68px; padding: 0 26px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(11,12,15,.76);
+      border-bottom: 1px solid var(--side-line);
+      backdrop-filter: blur(24px) saturate(160%);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 38px; height: 38px; display: grid; place-items: center;
+      border-radius: 12px; color: #fff;
+      background: linear-gradient(145deg, #56b8ff, #0875e1);
+      box-shadow: 0 8px 22px rgba(10,132,255,.28), inset 0 1px rgba(255,255,255,.32);
+    }
+    .brand-mark svg { width: 22px; height: 22px; }
+    .brand strong { display: block; font-size: 14px; letter-spacing: -.015em; }
+    .brand span { display: block; margin-top: 2px; color: var(--side-muted); font-size: 10px; }
+    .top-note { color: var(--side-muted); font-size: 11px; }
+    .top-note b { color: #72b7ff; }
+
+    .workspace {
+      width: min(1480px, calc(100% - 36px));
+      margin: 24px auto 38px;
+      display: grid; grid-template-columns: 330px 450px minmax(360px, 1fr);
+      gap: 24px; align-items: start;
+    }
+    .panel {
+      padding: 18px;
+      border-radius: 22px;
+      background: var(--side);
+      border: 1px solid var(--side-line);
+      backdrop-filter: blur(28px) saturate(150%);
+      box-shadow: 0 20px 60px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.04);
+    }
+    .left, .right { display: flex; flex-direction: column; gap: 16px; }
+    .section-title {
+      margin: 0 0 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; font-weight: 750; letter-spacing: -.01em;
+    }
+    .section-title span { color: var(--side-muted); font-size: 9px; font-weight: 500; }
+    .segment {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      padding: 3px; border-radius: 11px; background: rgba(255,255,255,.065);
+    }
+    .segment button {
+      min-height: 34px; border: 0; border-radius: 8px; cursor: pointer;
+      color: var(--side-muted); background: transparent; font-size: 10px; font-weight: 700;
+      transition: .18s ease;
+    }
+    .segment button.active {
+      color: #fff; background: #48484d;
+      box-shadow: 0 2px 7px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.12);
+    }
+    .appearance {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    }
+    .appearance button {
+      min-height: 54px; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+      display: flex; align-items: center; gap: 9px; text-align: left;
+      color: var(--side-muted); background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.07); font-size: 10px; font-weight: 700;
+    }
+    .appearance button.active {
+      color: #fff; border-color: rgba(10,132,255,.9);
+      background: rgba(10,132,255,.13);
+      box-shadow: inset 0 0 0 1px rgba(10,132,255,.22);
+    }
+    .mode-dot { width: 24px; height: 24px; border-radius: 50%; flex: 0 0 auto; }
+    .mode-dot.light { background: #fff; border: 1px solid #d1d1d6; }
+    .mode-dot.dark { background: #1c1c1e; border: 1px solid #48484a; }
+    .rules { display: flex; flex-direction: column; gap: 8px; }
+    .rule {
+      padding: 10px 11px; border-radius: 11px;
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.055);
+    }
+    .rule b { display: block; font-size: 10px; }
+    .rule p { margin: 4px 0 0; color: var(--side-muted); font-size: 9px; line-height: 1.5; }
+    .sound-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .sound-btn {
+      min-height: 35px; padding: 7px 9px; border-radius: 9px; cursor: pointer;
+      color: #b8bdc7; background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.065);
+      font-size: 9px; text-align: left;
+    }
+    .sound-btn:hover { color: #fff; border-color: rgba(10,132,255,.65); }
+    .sound-btn.playing { color: #fff; background: #0a84ff; border-color: #0a84ff; }
+
+    /* Device */
+    .device-column { position: sticky; top: 92px; }
+    .device-caption {
+      margin: 0 7px 11px; display: flex; justify-content: space-between;
+      color: var(--side-muted); font-size: 10px;
+    }
+    .live-dot { color: #77d692; display: inline-flex; align-items: center; gap: 5px; }
+    .live-dot::before {
+      content: ""; width: 7px; height: 7px; border-radius: 50%;
+      background: #5bd184; box-shadow: 0 0 11px rgba(91,209,132,.9);
+    }
+    .device {
+      width: 430px; height: 880px; padding: 10px; border-radius: 49px;
+      background: linear-gradient(145deg, #4a4c53, #090a0d 26%, #282a30 60%, #050608);
+      box-shadow: 0 36px 90px rgba(0,0,0,.68), inset 0 0 0 1px rgba(255,255,255,.15);
+    }
+    .screen {
+      position: relative; height: 100%; overflow: hidden; border-radius: 40px;
+      background: var(--screen-bg); color: var(--label);
+      --screen-bg: #f2f2f7; --label: #000; --secondary: #6c6c70;
+      --tertiary: #8e8e93; --card: #fff; --card-2: #f9f9fb;
+      --separator: rgba(60,60,67,.16); --blue: #007aff; --green: #34c759;
+      --orange: #ff9500; --red: #ff3b30; --fill: rgba(118,118,128,.12);
+      --nav: rgba(248,248,250,.82); --shadow: 0 1px 2px rgba(0,0,0,.04);
+      transition: background .3s ease, color .3s ease;
+    }
+    body[data-appearance="dark"] .screen {
+      --screen-bg: #000; --label: #fff; --secondary: #98989f;
+      --tertiary: #6f7077; --card: #1c1c1e; --card-2: #2c2c2e;
+      --separator: rgba(84,84,88,.55); --blue: #0a84ff; --green: #30d158;
+      --orange: #ff9f0a; --red: #ff453a; --fill: rgba(118,118,128,.24);
+      --nav: rgba(18,18,20,.78); --shadow: 0 1px 0 rgba(255,255,255,.035);
+    }
+    .island {
+      position: absolute; z-index: 30; top: 10px; left: 50%;
+      width: 116px; height: 28px; transform: translateX(-50%);
+      border-radius: 20px; background: #000;
+    }
+    .statusbar {
+      position: absolute; z-index: 29; top: 0; left: 0; right: 0; height: 48px;
+      padding: 13px 21px 0; display: flex; justify-content: space-between;
+      color: var(--label); font-size: 11px; font-weight: 750; pointer-events: none;
+    }
+    .view {
+      position: absolute; inset: 0; padding: 54px 16px 92px;
+      display: none; flex-direction: column; overflow: hidden;
+    }
+    .view.active { display: flex; }
+    .nav-title {
+      min-height: 44px; display: flex; align-items: center; gap: 8px;
+      margin-bottom: 4px;
+    }
+    .nav-icon {
+      width: 36px; height: 36px; display: grid; place-items: center;
+      border: 0; border-radius: 50%; color: var(--blue);
+      background: var(--fill); cursor: pointer;
+    }
+    .nav-icon svg { width: 18px; height: 18px; }
+    .nav-title h1 { margin: 0; flex: 1; font-size: 16px; text-align: center; letter-spacing: -.02em; }
+    .nav-text { border: 0; background: transparent; color: var(--blue); font-size: 13px; font-weight: 600; cursor: pointer; }
+    .large-title {
+      margin: 2px 2px 13px; display: flex; align-items: flex-end; justify-content: space-between;
+    }
+    .large-title h1 { margin: 0; font-size: 32px; line-height: 1.02; letter-spacing: -.055em; }
+    .large-title p { margin: 5px 0 0; color: var(--secondary); font-size: 11px; }
+    .circle-action {
+      width: 38px; height: 38px; display: grid; place-items: center;
+      border: 0; border-radius: 50%; color: #fff; background: var(--blue);
+      box-shadow: 0 5px 14px rgba(0,122,255,.26); cursor: pointer;
+    }
+    .circle-action svg { width: 19px; height: 19px; }
+    .search {
+      height: 38px; margin-bottom: 12px; padding: 0 11px;
+      display: flex; align-items: center; gap: 7px;
+      border-radius: 11px; background: var(--fill); color: var(--tertiary);
+      font-size: 11px;
+    }
+    .search svg { width: 15px; height: 15px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat {
+      min-height: 75px; padding: 10px 9px; border-radius: 16px;
+      background: var(--card); box-shadow: var(--shadow);
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .stat b { font-size: 23px; letter-spacing: -.04em; line-height: 1; }
+    .stat span { margin-top: 6px; color: var(--secondary); font-size: 9px; }
+    .stat:nth-child(1) b { color: var(--blue); }
+    .stat:nth-child(2) b { color: var(--orange); }
+    .stat:nth-child(3) b { color: var(--green); }
+    .section-label {
+      margin: 2px 4px 7px; display: flex; align-items: center; justify-content: space-between;
+      color: var(--secondary); font-size: 9px; font-weight: 750;
+      letter-spacing: .055em; text-transform: uppercase;
+    }
+    .section-label span { font-weight: 500; letter-spacing: 0; text-transform: none; }
+    .task-card {
+      padding: 13px; margin-bottom: 10px; border-radius: 19px;
+      background: var(--card); box-shadow: var(--shadow);
+    }
+    .task-top { display: flex; align-items: center; gap: 10px; }
+    .task-icon {
+      width: 42px; height: 42px; display: grid; place-items: center; flex: 0 0 auto;
+      border-radius: 13px; color: #fff;
+      background: linear-gradient(145deg, #71c4ff, #007aff);
+      box-shadow: inset 0 1px rgba(255,255,255,.3);
+    }
+    .task-icon svg { width: 21px; height: 21px; }
+    .task-copy { flex: 1; min-width: 0; }
+    .task-copy b { display: block; font-size: 15px; letter-spacing: -.02em; }
+    .task-copy span { display: block; margin-top: 3px; color: var(--secondary); font-size: 9px; }
+    .badge {
+      padding: 4px 7px; border-radius: 99px; color: var(--blue);
+      background: rgba(0,122,255,.11); font-size: 8px; font-weight: 750;
+    }
+    .task-times {
+      margin: 13px 0 11px; padding: 10px 0;
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--separator); border-bottom: 1px solid var(--separator);
+    }
+    .task-time { text-align: center; }
+    .task-time + .task-time { border-left: 1px solid var(--separator); }
+    .task-time b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+    .task-time span { display: block; margin-top: 3px; color: var(--secondary); font-size: 8px; }
+    .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .ui-button {
+      min-height: 42px; padding: 0 12px; border: 0; border-radius: 13px;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      color: var(--blue); background: rgba(0,122,255,.105);
+      font-size: 11px; font-weight: 650; cursor: pointer;
+      transition: transform .08s ease, opacity .12s ease;
+    }
+    .ui-button:active { transform: scale(.98); opacity: .78; }
+    .ui-button.primary { color: #fff; background: var(--blue); }
+    .ui-button.neutral { color: var(--label); background: var(--fill); }
+    .ui-button svg { width: 16px; height: 16px; }
+    .mini-list {
+      border-radius: 18px; overflow: hidden; background: var(--card); box-shadow: var(--shadow);
+    }
+    .list-row {
+      min-height: 56px; padding: 9px 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .list-row + .list-row { border-top: 1px solid var(--separator); }
+    .list-icon {
+      width: 33px; height: 33px; display: grid; place-items: center;
+      border-radius: 10px; color: #fff; background: var(--blue);
+    }
+    .list-icon.orange { background: var(--orange); }
+    .list-icon svg { width: 17px; height: 17px; }
+    .list-copy { flex: 1; min-width: 0; }
+    .list-copy b { display: block; font-size: 12px; }
+    .list-copy span { display: block; margin-top: 2px; color: var(--secondary); font-size: 9px; }
+    .chevron { color: var(--tertiary); font-size: 17px; }
+
+    .tabbar {
+      position: absolute; z-index: 25; left: 12px; right: 12px; bottom: 11px;
+      min-height: 68px; padding: 7px 10px 6px;
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      border-radius: 22px; background: var(--nav);
+      border: 1px solid var(--separator);
+      box-shadow: 0 8px 26px rgba(0,0,0,.12);
+      backdrop-filter: blur(26px) saturate(180%);
+    }
+    .tab {
+      border: 0; background: transparent; color: var(--secondary);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 8px; font-weight: 600; cursor: pointer;
+    }
+    .tab svg { width: 20px; height: 20px; }
+    .tab.active { color: var(--blue); }
+    .home-indicator {
+      position: absolute; z-index: 40; left: 50%; bottom: 6px;
+      width: 128px; height: 4px; transform: translateX(-50%);
+      border-radius: 99px; background: var(--label); opacity: .82;
+    }
+
+    /* Task screen */
+    .task-view { padding-left: 15px; padding-right: 15px; }
+    .hero-task {
+      padding: 15px; margin-bottom: 10px; border-radius: 20px;
+      background: var(--card); box-shadow: var(--shadow);
+    }
+    .hero-task h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
+    .hero-task p { margin: 5px 0 0; color: var(--secondary); font-size: 10px; }
+    .timeline {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
+      margin: 13px 2px 11px;
+    }
+    .node { text-align: center; color: var(--secondary); font-size: 8px; }
+    .node::before {
+      content: ""; display: block; width: 11px; height: 11px; margin: 0 auto 5px;
+      border-radius: 50%; background: var(--fill); border: 2px solid var(--card);
+      box-shadow: 0 0 0 1px var(--separator);
+    }
+    .node.done::before { background: var(--blue); }
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .action-grid .wide { grid-column: 1 / -1; }
+    .form-list { border-radius: 18px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
+    .form-row {
+      min-height: 45px; padding: 8px 12px; display: flex; align-items: center; gap: 10px;
+      font-size: 11px;
+    }
+    .form-row + .form-row { border-top: 1px solid var(--separator); }
+    .form-row span:first-child { width: 70px; color: var(--secondary); }
+    .form-row b { flex: 1; font-weight: 500; }
+    .bottom-actions {
+      margin-top: auto; display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 7px;
+    }
+
+    /* Teaching screen */
+    .step-row { display: flex; align-items: center; gap: 8px; margin: 7px 3px 14px; }
+    .progress { flex: 1; height: 5px; overflow: hidden; border-radius: 99px; background: var(--fill); }
+    .progress i { display: block; width: 42.8%; height: 100%; border-radius: inherit; background: var(--blue); }
+    .step-row span { color: var(--secondary); font-size: 9px; font-variant-numeric: tabular-nums; }
+    .teach-hero {
+      padding: 22px 18px; border-radius: 24px;
+      background: var(--card); box-shadow: var(--shadow);
+    }
+    .teach-symbol {
+      width: 78px; height: 78px; display: grid; place-items: center;
+      margin-bottom: 18px; border-radius: 23px; color: #fff;
+      background: linear-gradient(145deg, #6bc0ff, #007aff);
+      box-shadow: 0 14px 30px rgba(0,122,255,.25), inset 0 1px rgba(255,255,255,.34);
+    }
+    .teach-symbol svg { width: 38px; height: 38px; }
+    .teach-hero small { color: var(--blue); font-size: 9px; font-weight: 750; letter-spacing: .08em; }
+    .teach-hero h2 { margin: 7px 0 9px; font-size: 27px; line-height: 1.05; letter-spacing: -.05em; }
+    .teach-hero p { margin: 0; color: var(--secondary); font-size: 12px; line-height: 1.58; }
+    .prompt-card {
+      margin-top: 12px; padding: 14px; border-radius: 18px;
+      background: var(--card); box-shadow: var(--shadow);
+    }
+    .prompt-card b { display: block; font-size: 12px; }
+    .prompt-card p { margin: 5px 0 10px; color: var(--secondary); font-size: 10px; line-height: 1.5; }
+    .prompt-code {
+      padding: 11px 12px; border-radius: 12px; background: var(--card-2);
+      color: var(--label); font: 10px/1.55 ui-monospace, "SF Mono", monospace;
+    }
+    .teach-footer { margin-top: auto; display: grid; grid-template-columns: .8fr 1.2fr; gap: 8px; }
+    .teach-footer .ui-button { min-height: 48px; }
+
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 290px 430px minmax(320px, 1fr); gap: 16px; }
+    }
+    @media (max-width: 1000px) {
+      .workspace { grid-template-columns: 1fr; width: min(520px, calc(100% - 24px)); }
+      .device-column { position: static; }
+      .device { margin: 0 auto; }
+    }
+  </style>
+</head>
+<body data-appearance="light">
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M8 4H5a1 1 0 0 0-1 1v3M16 4h3a1 1 0 0 1 1 1v3M8 20H5a1 1 0 0 1-1-1v-3M16 20h3a1 1 0 0 0 1-1v-3M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m4 11 8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5c3-1 5.5-.4 7 1.5 1.5-1.9 4-2.5 7-1.5v13c-3-1-5.5-.4-7 1.5-1.5-1.9-4-2.5-7-1.5zM12 7v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v5h4M10 12h5M10 16h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5zM10 20h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><svg><use href="#i-check"/></svg></div>
+      <div><strong>现场安检台账 · SwiftUI 风格方案</strong><span>Single adaptive design · Light / Dark</span></div>
+    </div>
+    <div class="top-note"><b>一版设计</b> · 系统字体 · 分组列表 · 44pt 触控 · 原生层级</div>
+  </header>
+
+  <main class="workspace">
+    <aside class="left">
+      <section class="panel">
+        <h3 class="section-title">界面 <span>三屏联动</span></h3>
+        <div class="segment" id="screenSegment">
+          <button class="active" data-screen="home">主页面</button>
+          <button data-screen="task">任务</button>
+          <button data-screen="teaching">教学</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3 class="section-title">外观 <span>自动适配系统</span></h3>
+        <div class="appearance" id="appearanceSwitch">
+          <button class="active" data-appearance-pick="light"><i class="mode-dot light"></i>浅色模式</button>
+          <button data-appearance-pick="dark"><i class="mode-dot dark"></i>深色模式</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3 class="section-title">SwiftUI 规则 <span>本次实现依据</span></h3>
+        <div class="rules">
+          <div class="rule"><b>语义颜色</b><p>使用系统背景、次级背景、分组背景、分隔线、标签和填充色，深色模式不是简单反色。</p></div>
+          <div class="rule"><b>清晰层级</b><p>大标题、正文、次级说明和状态标签只有四级；卡片不叠加多余描边与装饰。</p></div>
+          <div class="rule"><b>原生控件语言</b><p>圆角分组列表、胶囊状态、分段控件、底部 Tab Bar、毛玻璃导航与安全区。</p></div>
+          <div class="rule"><b>触控与动效</b><p>主要操作不小于 44pt；按压使用轻微缩放和透明度反馈，避免弹跳和重阴影。</p></div>
+        </div>
+      </section>
+    </aside>
+
+    <section class="device-column">
+      <div class="device-caption"><span>390 × 844 交互预览</span><span class="live-dot">实时运行</span></div>
+      <div class="device">
+        <div class="screen" id="phoneScreen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><span>●  ▰▰▰</span></div>
+
+          <section class="view active" data-view="home">
+            <div class="large-title">
+              <div><h1>现场安检台账</h1><p>12月20日 周日 · 今日现场</p></div>
+              <button class="circle-action" data-sound="new_task"><svg><use href="#i-plus"/></svg></button>
+            </div>
+            <div class="search"><svg><use href="#i-search"/></svg><span>搜索日期、机位或航班号</span></div>
+            <div class="stats">
+              <div class="stat"><b>10</b><span>今日总单</span></div>
+              <div class="stat"><b>3</b><span>进行中</span></div>
+              <div class="stat"><b>7</b><span>已完成</span></div>
+            </div>
+            <div class="section-label">进行中 <span>未撤岗优先</span></div>
+            <article class="task-card">
+              <div class="task-top">
+                <div class="task-icon"><svg><use href="#i-doc"/></svg></div>
+                <div class="task-copy"><b>568A · CZ3561</b><span>溢出行李安检 · 已到岗</span></div>
+                <span class="badge">进行中</span>
+              </div>
+              <div class="task-times">
+                <div class="task-time"><b>0558</b><span>通知</span></div>
+                <div class="task-time"><b>0601</b><span>到场</span></div>
+                <div class="task-time"><b>----</b><span>撤岗</span></div>
+              </div>
+              <div class="quick-actions">
+                <button class="ui-button primary" data-sound="arrive"><svg><use href="#i-check"/></svg>确认到场</button>
+                <button class="ui-button" data-sound="scan_start"><svg><use href="#i-scan"/></svg>拍签单</button>
+              </div>
+            </article>
+            <div class="mini-list">
+              <div class="list-row">
+                <div class="list-icon orange"><svg><use href="#i-clock"/></svg></div>
+                <div class="list-copy"><b>574B · ZH9521</b><span>溢出行李安检 · 0557 通知</span></div>
+                <span class="chevron">›</span>
+              </div>
+              <div class="list-row">
+                <div class="list-icon"><svg><use href="#i-doc"/></svg></div>
+                <div class="list-copy"><b>592A · MU5337</b><span>登机口行李延伸服务 · 待到场</span></div>
+                <span class="chevron">›</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="view task-view" data-view="task">
+            <div class="nav-title">
+              <button class="nav-icon" data-screen-jump="home">‹</button>
+              <h1>568A · CZ3561</h1>
+              <button class="nav-text">字段</button>
+            </div>
+            <div class="hero-task">
+              <h2>568A</h2>
+              <p>CZ3561 · 溢出行李安检 · 已到岗</p>
+              <div class="timeline">
+                <div class="node done">通知</div><div class="node done">到场</div><div class="node done">开始</div>
+                <div class="node">完毕</div><div class="node">撤岗</div>
+              </div>
+            </div>
+            <div class="action-grid">
+              <button class="ui-button neutral" data-sound="notify"><svg><use href="#i-bell"/></svg>通知时间</button>
+              <button class="ui-button neutral" data-sound="arrive"><svg><use href="#i-check"/></svg>到场时间</button>
+              <button class="ui-button neutral" data-sound="leave"><svg><use href="#i-clock"/></svg>撤岗时间</button>
+              <button class="ui-button neutral" data-sound="edit_time"><svg><use href="#i-clock"/></svg>修改时间</button>
+              <button class="ui-button primary wide" data-sound="scan_start"><svg><use href="#i-scan"/></svg>拍签单识别 · PP-OCRv5 离线</button>
+            </div>
+            <div class="section-label">识别信息 <span>可编辑</span></div>
+            <div class="form-list">
+              <div class="form-row"><span>航空公司</span><b>深圳航空</b><span class="chevron">›</span></div>
+              <div class="form-row"><span>航班号</span><b>ZH9521</b><span class="chevron">›</span></div>
+              <div class="form-row"><span>机号</span><b>B-5778</b><span class="chevron">›</span></div>
+              <div class="form-row"><span>开箱件数</span><b>2 件</b><span class="chevron">›</span></div>
+              <div class="form-row"><span>检查人</span><b>黄冠智、楚浩天</b><span class="chevron">›</span></div>
+              <div class="form-row"><span>承运方</span><b>刘康林</b><span class="chevron">›</span></div>
+            </div>
+            <div class="bottom-actions">
+              <button class="ui-button neutral" data-sound="shutter">行李</button>
+              <button class="ui-button neutral" data-sound="battery_ok">锂电池</button>
+              <button class="ui-button primary" data-sound="copy_sentence">生成台账</button>
+            </div>
+          </section>
+
+          <section class="view" data-view="teaching">
+            <div class="nav-title">
+              <button class="nav-icon" data-screen-jump="home">‹</button>
+              <h1>教学模式</h1>
+              <button class="nav-text">跳过</button>
+            </div>
+            <div class="step-row"><div class="progress"><i></i></div><span>3 / 7</span></div>
+            <div class="teach-hero">
+              <div class="teach-symbol"><svg><use href="#i-book"/></svg></div>
+              <small>STEP 03 · 下达目标</small>
+              <h2>把目标讲清楚</h2>
+              <p>不要只说“写个报告”。告诉智能体：机位、时间范围、统计维度、模板和交付格式。</p>
+            </div>
+            <div class="prompt-card">
+              <b>现场示范</b>
+              <p>同一批巡检记录，目标越具体，结果越接近可直接审核的成品。</p>
+              <div class="prompt-code">按站内模板整理 11 月第二周航空器监护巡检记录，包含问题统计、原因分析、整改建议。</div>
+            </div>
+            <div class="teach-footer">
+              <button class="ui-button neutral" data-sound="teach_prev">‹ 上一步</button>
+              <button class="ui-button primary" data-sound="teach_next">下一步 ›</button>
+            </div>
+          </section>
+
+          <nav class="tabbar">
+            <button class="tab active" data-screen-jump="home"><svg><use href="#i-home"/></svg>主页</button>
+            <button class="tab" data-screen-jump="task"><svg><use href="#i-list"/></svg>任务</button>
+            <button class="tab" data-screen-jump="teaching"><svg><use href="#i-book"/></svg>教学</button>
+          </nav>
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <section class="panel">
+        <h3 class="section-title">Apple 风格音效 <span>17 个轻量反馈</span></h3>
+        <div class="sound-grid" id="soundGrid">
+          <button class="sound-btn" data-sound="new_task">新建任务</button>
+          <button class="sound-btn" data-sound="notify">记录通知</button>
+          <button class="sound-btn" data-sound="arrive">到场确认</button>
+          <button class="sound-btn" data-sound="leave">撤岗</button>
+          <button class="sound-btn" data-sound="edit_time">修改时间</button>
+          <button class="sound-btn" data-sound="copy_sentence">复制短句</button>
+          <button class="sound-btn" data-sound="scan_start">开始识别</button>
+          <button class="sound-btn" data-sound="scan_ok">识别成功</button>
+          <button class="sound-btn" data-sound="scan_fail">识别降级</button>
+          <button class="sound-btn" data-sound="shutter">拍照快门</button>
+          <button class="sound-btn" data-sound="battery_ok">锂电池确认</button>
+          <button class="sound-btn" data-sound="wechat_sent">发微信群</button>
+          <button class="sound-btn" data-sound="pdf_done">PDF 完成</button>
+          <button class="sound-btn" data-sound="warn_reset_delete">重置/删除</button>
+          <button class="sound-btn" data-sound="teach_next">教学下一步</button>
+          <button class="sound-btn" data-sound="teach_prev">教学上一步</button>
+          <button class="sound-btn" data-sound="theme_switch">切换主题</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3 class="section-title">这套方案的变化 <span>由复杂主题回归系统设计</span></h3>
+        <div class="rules">
+          <div class="rule"><b>只保留一版</b><p>不再维护五套独立皮肤；一套布局同时适配浅色与深色。</p></div>
+          <div class="rule"><b>系统蓝作为唯一强调色</b><p>成功、提醒、危险只使用系统绿、橙、红，避免主题色互相竞争。</p></div>
+          <div class="rule"><b>卡片更少、更准</b><p>主要任务只保留身份、时间与操作；其他任务使用标准分组列表。</p></div>
+          <div class="rule"><b>声音匹配交互</b><p>短、轻、无戏剧音效；通知、确认、失败、快门之间仍保留清晰差异。</p></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    const audioCache = new Map();
+    let currentAudio = null;
+    const soundLabels = {
+      new_task:'新建任务', notify:'记录通知', arrive:'到场确认', leave:'撤岗',
+      edit_time:'修改时间', copy_sentence:'复制短句', scan_start:'开始识别',
+      scan_ok:'识别成功', scan_fail:'识别降级', shutter:'拍照快门',
+      battery_ok:'锂电池确认', wechat_sent:'发微信群', pdf_done:'PDF 完成',
+      warn_reset_delete:'重置/删除', teach_next:'教学下一步',
+      teach_prev:'教学上一步', theme_switch:'外观切换'
+    };
+    function playSound(effect) {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+      }
+      if (!audioCache.has(effect)) {
+        audioCache.set(effect, new Audio(`asset_library/apple/audio/${effect}.wav`));
+      }
+      currentAudio = audioCache.get(effect);
+      currentAudio.currentTime = 0;
+      currentAudio.volume = .72;
+      currentAudio.play().catch(() => {});
+      document.querySelectorAll(`[data-sound="${effect}"]`).forEach(button => {
+        button.classList.add('playing');
+        setTimeout(() => button.classList.remove('playing'), 360);
+      });
+    }
+    function setScreen(screen) {
+      document.querySelectorAll('[data-view]').forEach(view => {
+        view.classList.toggle('active', view.dataset.view === screen);
+      });
+      document.querySelectorAll('#screenSegment [data-screen]').forEach(button => {
+        button.classList.toggle('active', button.dataset.screen === screen);
+      });
+      document.querySelectorAll('.tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.screenJump === screen);
+      });
+    }
+    function setAppearance(mode) {
+      document.body.dataset.appearance = mode;
+      document.querySelectorAll('[data-appearance-pick]').forEach(button => {
+        button.classList.toggle('active', button.dataset.appearancePick === mode);
+      });
+      playSound('theme_switch');
+    }
+    document.addEventListener('click', event => {
+      const sound = event.target.closest('[data-sound]');
+      const jump = event.target.closest('[data-screen-jump]');
+      const segment = event.target.closest('#screenSegment [data-screen]');
+      const appearance = event.target.closest('[data-appearance-pick]');
+      if (appearance) {
+        setAppearance(appearance.dataset.appearancePick);
+      } else if (segment) {
+        setScreen(segment.dataset.screen);
+        playSound('theme_switch');
+      } else if (jump) {
+        setScreen(jump.dataset.screenJump);
+        playSound('notify');
+      } else if (sound) {
+        playSound(sound.dataset.sound);
+      }
+    });
+    const initial = new URLSearchParams(location.search);
+    const initialAppearance = initial.get('appearance') === 'dark' ? 'dark' : 'light';
+    document.body.dataset.appearance = initialAppearance;
+    document.querySelectorAll('[data-appearance-pick]').forEach(button => {
+      button.classList.toggle('active', button.dataset.appearancePick === initialAppearance);
+    });
+    const requestedScreen = initial.get('screen');
+    setScreen(['home','task','teaching'].includes(requestedScreen) ? requestedScreen : 'home');
+  </script>
+</body>
+</html>
