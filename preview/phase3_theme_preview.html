@@ -1232,8 +1232,8 @@
 
     function playSound(effect, label) {
       const theme = meta[activeTheme].audio;
-      const audioPath = activeSoundPack === 'overwatch'
-        ? `asset_library/overwatch/audio/${effect}.wav`
+      const audioPath = activeSoundPack !== 'theme'
+        ? `asset_library/${activeSoundPack}/audio/${effect}.wav`
         : `../assets/audio/${theme}/${effect}.wav`;
       const key = `${activeSoundPack}/${theme}/${effect}`;
       if (currentAudio) {
@@ -1253,7 +1253,12 @@
       });
       document.querySelectorAll('.sound-btn').forEach(b => b.classList.toggle('playing', b.dataset.sound === effect));
       setTimeout(() => document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('playing')), 520);
-      logEvent(`正在播放：<b>${label || effect}</b> · ${activeSoundPack === 'overwatch' ? '守望高光提取音效' : '主题原创合成音效'}`);
+      const packLabel = activeSoundPack === 'recorded'
+        ? '本次本机实录音效'
+        : activeSoundPack === 'overwatch'
+          ? '守望高光提取音效'
+          : '主题原创合成音效';
+      logEvent(`正在播放：<b>${label || effect}</b> · ${packLabel}`);
     }
 
     function updateScreenState(state) {
@@ -1422,7 +1427,9 @@
       if (Number.isFinite(Number(settings.cartoonOpacity))) {
         style.setProperty('--cartoon-opacity', String(Number(settings.cartoonOpacity)));
       }
-      activeSoundPack = settings.soundPack === 'overwatch' ? 'overwatch' : 'theme';
+      activeSoundPack = ['overwatch', 'recorded'].includes(settings.soundPack)
+        ? settings.soundPack
+        : 'theme';
       document.body.classList.toggle('wb-grid', Boolean(settings.grid));
 
       const order = Array.isArray(settings.order) ? settings.order : [

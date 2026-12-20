@@ -182,7 +182,7 @@
       margin: 14px 0 8px; color: #d5e1ee; font-size: 10px; font-weight: 800;
     }
     .asset-subtitle span { margin-left: 5px; color: #718398; font-size: 8px; font-weight: 600; }
-    .sound-pack-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .sound-pack-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
     .sound-pack {
       min-height: 42px; padding: 8px; border-radius: 9px;
       color: #aebdce; background: rgba(255,255,255,.025);
@@ -402,6 +402,7 @@
         <div class="sound-pack-row" id="soundPackSelector">
           <button class="sound-pack active" data-sound-pack="theme">主题原创合成音</button>
           <button class="sound-pack" data-sound-pack="overwatch">守望高光提取音</button>
+          <button class="sound-pack" data-sound-pack="recorded">本次实录音效</button>
         </div>
         <div class="selected-asset" id="selectedSoundPack">当前：<b>主题原创合成音</b></div>
         <div class="sound-bank" id="overwatchSoundBank"></div>
@@ -412,6 +413,8 @@
         <div class="asset-grid" id="backgroundGallery"></div>
         <div class="asset-subtitle">本地游戏高光背景 <span>8 张 4K 抽帧</span></div>
         <div class="asset-grid" id="owBackgroundGallery"></div>
+        <div class="asset-subtitle">本次本机录制 <span>英雄展示画面</span></div>
+        <div class="asset-grid" id="recordedBackgroundGallery"></div>
         <div class="selected-asset" id="selectedBackground">当前：<b>主题默认背景</b></div>
         <div class="upload-row">
           <label class="upload-btn">上传我的背景<input type="file" id="backgroundUpload" accept="image/*"></label>
@@ -424,6 +427,8 @@
         <div class="asset-grid cartoons" id="cartoonGallery"></div>
         <div class="asset-subtitle">本地游戏角色肖像 <span>8 张高光裁切</span></div>
         <div class="asset-grid cartoons" id="owCartoonGallery"></div>
+        <div class="asset-subtitle">本次本机录制 <span>英雄肖像与职责图标</span></div>
+        <div class="asset-grid cartoons" id="recordedCartoonGallery"></div>
         <div class="selected-asset" id="selectedCartoon">当前：<b>不使用小卡通</b></div>
         <div class="upload-row">
           <label class="upload-btn">上传我的卡通<input type="file" id="cartoonUpload" accept="image/*"></label>
@@ -785,7 +790,8 @@
     if (initialBackground) {
       const candidates = [
         ...(ASSET_LIBRARY.backgrounds?.[state.theme] || []),
-        ...(ASSET_LIBRARY.overwatch?.backgrounds || [])
+        ...(ASSET_LIBRARY.overwatch?.backgrounds || []),
+        ...(ASSET_LIBRARY.recorded?.backgrounds || [])
       ];
       const picked = candidates.find(item => item.id === initialBackground);
       if (picked) {
@@ -799,7 +805,8 @@
     if (initialCartoon) {
       const candidates = [
         ...(ASSET_LIBRARY.cartoons?.[state.theme] || []),
-        ...(ASSET_LIBRARY.overwatch?.cartoons || [])
+        ...(ASSET_LIBRARY.overwatch?.cartoons || []),
+        ...(ASSET_LIBRARY.recorded?.cartoons || [])
       ];
       const picked = candidates.find(item => item.id === initialCartoon);
       if (picked) {
@@ -809,8 +816,9 @@
         currentAssets().cartoonData = '';
       }
     }
-    if (initialParams.get('soundPack') === 'overwatch') {
-      state.soundPack = 'overwatch';
+    const requestedSoundPack = initialParams.get('soundPack');
+    if (['overwatch', 'recorded', 'theme'].includes(requestedSoundPack)) {
+      state.soundPack = requestedSoundPack;
     }
     if (initialParams.get('cartoonLayer') === 'front' && currentAssets().cartoonPath) {
       currentAssets().cartoonForeground = true;
@@ -967,14 +975,30 @@
       theme_switch: '主题切换',
     };
 
+    function soundPackLabel(pack = state.soundPack) {
+      if (pack === 'overwatch') return '守望先锋本地高光提取音';
+      if (pack === 'recorded') return '本次本机实录音效';
+      return '主题原创合成音';
+    }
+
+    function localSoundPack() {
+      return state.soundPack === 'overwatch' || state.soundPack === 'recorded'
+        ? ASSET_LIBRARY[state.soundPack]
+        : null;
+    }
+
     function renderSoundPack() {
       document.querySelectorAll('[data-sound-pack]').forEach(button => {
         button.classList.toggle('active', button.dataset.soundPack === state.soundPack);
       });
       document.getElementById('selectedSoundPack').innerHTML =
-        `当前：<b>${state.soundPack === 'overwatch' ? '守望先锋本地高光提取音' : '主题原创合成音'}</b>`;
-      const audio = ASSET_LIBRARY.overwatch?.audio || [];
+        `当前：<b>${soundPackLabel()}</b>`;
+      const audio = localSoundPack()?.audio || [];
       const host = document.getElementById('overwatchSoundBank');
+      if (!audio.length) {
+        host.innerHTML = '<div class="selected-asset" style="grid-column:1/-1">切到“守望高光提取音”或“本次实录音效”后，可在这里逐项试听 17 个声音。</div>';
+        return;
+      }
       host.innerHTML = audio.map(item => `
         <button data-ow-sound="${item.effect}">
           ▶ ${OVERWATCH_AUDIO_LABELS[item.effect] || item.effect}
@@ -986,11 +1010,12 @@
     }
 
     function playWorkbenchSound(effect) {
+      if (!localSoundPack()) return;
       if (previewAudio) {
         previewAudio.pause();
         previewAudio.currentTime = 0;
       }
-      previewAudio = new Audio(`asset_library/overwatch/audio/${effect}.wav`);
+      previewAudio = new Audio(`asset_library/${state.soundPack}/audio/${effect}.wav`);
       previewAudio.volume = 0.82;
       const button = document.querySelector(`[data-ow-sound="${effect}"]`);
       if (button) button.classList.add('playing');
@@ -1006,7 +1031,7 @@
         persist();
         renderSoundPack();
         sendSettings();
-        if (state.soundPack === 'overwatch') playWorkbenchSound('theme_switch');
+        if (state.soundPack !== 'theme') playWorkbenchSound('theme_switch');
       });
     });
 
@@ -1045,6 +1070,13 @@
       ).join('');
       bindAssetCards(owBackgroundHost);
 
+      const recordedBackgrounds = ASSET_LIBRARY.recorded?.backgrounds || [];
+      const recordedBackgroundHost = document.getElementById('recordedBackgroundGallery');
+      recordedBackgroundHost.innerHTML = recordedBackgrounds.map(item =>
+        assetCardHtml(item, 'backgrounds', assets.backgroundId === item.id)
+      ).join('');
+      bindAssetCards(recordedBackgroundHost);
+
       const cartoonHost = document.getElementById('cartoonGallery');
       cartoonHost.innerHTML = `
         <button class="asset-card ${!assets.cartoonId ? 'active' : ''}" data-asset-default="cartoon">
@@ -1061,6 +1093,13 @@
         assetCardHtml(item, 'cartoons', assets.cartoonId === item.id)
       ).join('');
       bindAssetCards(owCartoonHost);
+
+      const recordedCartoons = ASSET_LIBRARY.recorded?.cartoons || [];
+      const recordedCartoonHost = document.getElementById('recordedCartoonGallery');
+      recordedCartoonHost.innerHTML = recordedCartoons.map(item =>
+        assetCardHtml(item, 'cartoons', assets.cartoonId === item.id)
+      ).join('');
+      bindAssetCards(recordedCartoonHost);
 
       document.getElementById('selectedBackground').innerHTML =
         `当前：<b>${escapeHtml(assets.backgroundLabel || '主题默认背景')}</b>`;
@@ -1480,7 +1519,7 @@
       lines.push('# 现场安检台账排版工作台反馈');
       lines.push('');
       lines.push(`- 当前主题：${THEMES[state.theme].label}`);
-      lines.push(`- 当前音效包：${state.soundPack === 'overwatch' ? '守望先锋本地高光提取音' : '主题原创合成音'}`);
+      lines.push(`- 当前音效包：${soundPackLabel()}`);
       lines.push(`- 当前背景：${currentAssets().backgroundLabel || '主题默认背景'}`);
       lines.push(`- 当前小卡通：${currentAssets().cartoonLabel || '不使用小卡通'}`);
       lines.push(`- 当前正在查看：${SCREENS[state.screen].label}`);

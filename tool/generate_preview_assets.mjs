@@ -447,6 +447,18 @@ if (fs.existsSync(overwatchRoot)) {
   }
 }
 
+const recordedRoot = path.join(library, 'recorded');
+const recordedManifest = path.join(recordedRoot, 'manifest.json');
+if (fs.existsSync(recordedManifest)) {
+  const recorded = JSON.parse(fs.readFileSync(recordedManifest, 'utf8'));
+  manifest.recorded = {
+    label: recorded.label || '本次本机实录素材',
+    backgrounds: recorded.backgrounds || [],
+    cartoons: recorded.cartoons || [],
+    audio: recorded.audio || [],
+  };
+}
+
 fs.writeFileSync(path.join(library, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
 fs.writeFileSync(
   path.join(library, 'manifest.js'),

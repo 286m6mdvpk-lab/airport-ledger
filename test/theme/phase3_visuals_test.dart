@@ -141,6 +141,8 @@ void main() {
     expect(html, contains('teachingProgress'));
     expect(html, contains('taskTimeline'));
     expect(html, contains('owBackgroundGallery'));
+    expect(html, contains('recordedBackgroundGallery'));
+    expect(html, contains('recordedCartoonGallery'));
     expect(html, contains('overwatchSoundBank'));
     expect(html, contains('soundPack'));
   });
@@ -228,6 +230,23 @@ void main() {
       }
       expect(peak, greaterThan(500), reason: file.path);
       expect(peak, lessThan(32000), reason: file.path);
+    }
+
+    final File recordedManifest = File(
+      'preview/asset_library/recorded/manifest.json',
+    );
+    expect(recordedManifest.existsSync(), isTrue);
+    for (final String effect in effects) {
+      final File file = File(
+        'preview/asset_library/recorded/audio/$effect.wav',
+      );
+      expect(file.existsSync(), isTrue, reason: file.path);
+      final Uint8List bytes = file.readAsBytesSync();
+      final ByteData data = ByteData.sublistView(bytes);
+      expect(String.fromCharCodes(bytes.take(4)), 'RIFF');
+      expect(data.getUint16(22, Endian.little), 1);
+      expect(data.getUint32(24, Endian.little), 44100);
+      expect(data.getUint16(34, Endian.little), 16);
     }
   });
 }

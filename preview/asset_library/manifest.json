@@ -463,5 +463,217 @@
         "duration": 1.22
       }
     ]
+  },
+  "recorded": {
+    "label": "本次本机实录素材",
+    "backgrounds": [
+      {
+        "id": "recording_bastion_showcase",
+        "label": "堡垒选角展示",
+        "path": "asset_library/recorded/backgrounds/recording_bastion_showcase.jpg"
+      },
+      {
+        "id": "recording_genji_showcase",
+        "label": "源氏选角展示",
+        "path": "asset_library/recorded/backgrounds/recording_genji_showcase.jpg"
+      },
+      {
+        "id": "recording_hanzo_showcase",
+        "label": "半藏选角展示",
+        "path": "asset_library/recorded/backgrounds/recording_hanzo_showcase.jpg"
+      }
+    ],
+    "cartoons": [
+      {
+        "id": "recording_bastion_portrait",
+        "label": "堡垒角色肖像",
+        "path": "asset_library/recorded/cartoons/recording_bastion_portrait.jpg"
+      },
+      {
+        "id": "recording_genji_portrait",
+        "label": "源氏角色肖像",
+        "path": "asset_library/recorded/cartoons/recording_genji_portrait.jpg"
+      },
+      {
+        "id": "recording_hanzo_portrait",
+        "label": "半藏角色肖像",
+        "path": "asset_library/recorded/cartoons/recording_hanzo_portrait.jpg"
+      },
+      {
+        "id": "recording_role_tank",
+        "label": "重装职责",
+        "path": "asset_library/recorded/cartoons/recording_role_tank.jpg"
+      },
+      {
+        "id": "recording_role_damage",
+        "label": "输出职责",
+        "path": "asset_library/recorded/cartoons/recording_role_damage.jpg"
+      },
+      {
+        "id": "recording_role_support",
+        "label": "支援职责",
+        "path": "asset_library/recorded/cartoons/recording_role_support.jpg"
+      },
+      {
+        "id": "recording_role_flex",
+        "label": "任意职责",
+        "path": "asset_library/recorded/cartoons/recording_role_flex.jpg"
+      }
+    ],
+    "audio": [
+      {
+        "effect": "new_task",
+        "description": "半藏选角确认",
+        "path": "asset_library/recorded/audio/new_task.wav",
+        "source": "recording-09.wav",
+        "sourceStart": 0.9,
+        "duration": 0.9,
+        "rmsDb": -30
+      },
+      {
+        "effect": "notify",
+        "description": "职责选择确认",
+        "path": "asset_library/recorded/audio/notify.wav",
+        "source": "recording-05.wav",
+        "sourceStart": 1.12,
+        "duration": 0.38,
+        "rmsDb": -43.7
+      },
+      {
+        "effect": "arrive",
+        "description": "源氏选角确认",
+        "path": "asset_library/recorded/audio/arrive.wav",
+        "source": "recording-08.wav",
+        "sourceStart": 1.84,
+        "duration": 0.46,
+        "rmsDb": -38.7
+      },
+      {
+        "effect": "leave",
+        "description": "进入训练场转场",
+        "path": "asset_library/recorded/audio/leave.wav",
+        "source": "recording-09.wav",
+        "sourceStart": 2.46,
+        "duration": 0.62,
+        "rmsDb": -28.7
+      },
+      {
+        "effect": "edit_time",
+        "description": "职责卡片轻点击",
+        "path": "asset_library/recorded/audio/edit_time.wav",
+        "source": "recording-04.wav",
+        "sourceStart": 0.32,
+        "duration": 0.22,
+        "rmsDb": -51.3
+      },
+      {
+        "effect": "copy_sentence",
+        "description": "菜单确认点击",
+        "path": "asset_library/recorded/audio/copy_sentence.wav",
+        "source": "recording-04.wav",
+        "sourceStart": 1.16,
+        "duration": 0.25,
+        "rmsDb": -54.5
+      },
+      {
+        "effect": "scan_start",
+        "description": "职责切换启动",
+        "path": "asset_library/recorded/audio/scan_start.wav",
+        "source": "recording-05.wav",
+        "sourceStart": 1.08,
+        "duration": 0.55,
+        "rmsDb": -43.5
+      },
+      {
+        "effect": "scan_ok",
+        "description": "英雄切换确认",
+        "path": "asset_library/recorded/audio/scan_ok.wav",
+        "source": "recording-08.wav",
+        "sourceStart": 2.98,
+        "duration": 0.42,
+        "rmsDb": -32.9
+      },
+      {
+        "effect": "scan_fail",
+        "description": "选角界面提示",
+        "path": "asset_library/recorded/audio/scan_fail.wav",
+        "source": "recording-09.wav",
+        "sourceStart": 1.46,
+        "duration": 0.48,
+        "rmsDb": -26.7
+      },
+      {
+        "effect": "shutter",
+        "description": "极短菜单点击",
+        "path": "asset_library/recorded/audio/shutter.wav",
+        "source": "recording-04.wav",
+        "sourceStart": 0.04,
+        "duration": 0.16,
+        "rmsDb": -51.7
+      },
+      {
+        "effect": "battery_ok",
+        "description": "职责勾选反馈",
+        "path": "asset_library/recorded/audio/battery_ok.wav",
+        "source": "recording-05.wav",
+        "sourceStart": 2.42,
+        "duration": 0.36,
+        "rmsDb": -48.3
+      },
+      {
+        "effect": "wechat_sent",
+        "description": "选角完成反馈",
+        "path": "asset_library/recorded/audio/wechat_sent.wav",
+        "source": "recording-08.wav",
+        "sourceStart": 3.78,
+        "duration": 0.4,
+        "rmsDb": -35.6
+      },
+      {
+        "effect": "pdf_done",
+        "description": "半藏登场完整提示",
+        "path": "asset_library/recorded/audio/pdf_done.wav",
+        "source": "recording-09.wav",
+        "sourceStart": 0.94,
+        "duration": 1.12,
+        "rmsDb": -29
+      },
+      {
+        "effect": "warn_reset_delete",
+        "description": "低音提示",
+        "path": "asset_library/recorded/audio/warn_reset_delete.wav",
+        "source": "recording-09.wav",
+        "sourceStart": 11.4,
+        "duration": 0.72,
+        "rmsDb": -26.1
+      },
+      {
+        "effect": "teach_next",
+        "description": "向前切换",
+        "path": "asset_library/recorded/audio/teach_next.wav",
+        "source": "recording-04.wav",
+        "sourceStart": 0.36,
+        "duration": 0.2,
+        "rmsDb": -51.3
+      },
+      {
+        "effect": "teach_prev",
+        "description": "向后切换",
+        "path": "asset_library/recorded/audio/teach_prev.wav",
+        "source": "recording-04.wav",
+        "sourceStart": 1.2,
+        "duration": 0.2,
+        "rmsDb": -54.7
+      },
+      {
+        "effect": "theme_switch",
+        "description": "英雄展示切换",
+        "path": "asset_library/recorded/audio/theme_switch.wav",
+        "source": "recording-08.wav",
+        "sourceStart": 3.02,
+        "duration": 0.72,
+        "rmsDb": -33.3
+      }
+    ]
   }
 }
