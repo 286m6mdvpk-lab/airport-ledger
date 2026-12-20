@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>现场安检台账 · 自定义排版工作台</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d14;
+      --panel: #101822;
+      --panel-2: #151f2b;
+      --line: rgba(255,255,255,.09);
+      --line-strong: rgba(255,255,255,.16);
+      --text: #eef4fb;
+      --muted: #8ea0b5;
+      --gold: #e2bd64;
+      --blue: #61b7ff;
+      --green: #67d492;
+      --red: #f06b78;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 0, rgba(70,120,175,.13), transparent 31rem),
+        radial-gradient(circle at 90% 0, rgba(197,138,55,.10), transparent 28rem),
+        var(--bg);
+      font-family: Inter, "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    }
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    .topbar {
+      height: 64px;
+      padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(8,13,20,.92);
+      border-bottom: 1px solid var(--line);
+      box-shadow: 0 10px 28px rgba(0,0,0,.22);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 36px; height: 36px; display: grid; place-items: center;
+      border: 1px solid rgba(226,189,100,.5); border-radius: 10px;
+      background: linear-gradient(145deg, #2a3645, #111923);
+      color: var(--gold); font: 900 16px ui-monospace, monospace;
+    }
+    .brand strong { display: block; font-size: 14px; letter-spacing: .04em; }
+    .brand span { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .top-actions { display: flex; gap: 8px; }
+    .action {
+      min-height: 36px; padding: 0 13px;
+      border: 1px solid var(--line-strong); border-radius: 9px;
+      background: rgba(255,255,255,.035); color: #c9d5e3;
+      cursor: pointer; font-size: 11px; font-weight: 750;
+      transition: .16s ease;
+    }
+    .action:hover { color: #fff; background: rgba(255,255,255,.075); }
+    .action.primary {
+      color: #1a1409; border-color: #e2bd64;
+      background: linear-gradient(145deg, #f0d180, #c9993f);
+    }
+    .action.danger:hover { color: #ffdbe0; border-color: var(--red); background: rgba(240,107,120,.12); }
+
+    .workspace {
+      height: calc(100% - 64px);
+      display: grid;
+      grid-template-columns: 340px minmax(440px, 1fr) 360px;
+    }
+    .pane { min-width: 0; overflow-y: auto; scrollbar-color: #34465b transparent; }
+    .left-pane { background: rgba(12,19,28,.96); border-right: 1px solid var(--line); }
+    .right-pane { background: rgba(12,19,28,.96); border-left: 1px solid var(--line); }
+    .preview-pane {
+      position: relative; min-width: 0; overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(77,126,178,.13), transparent 25rem),
+        #070c12;
+    }
+    .preview-pane iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .preview-tip {
+      position: absolute; z-index: 5; left: 16px; bottom: 14px;
+      padding: 7px 10px; border-radius: 8px;
+      color: #aabacb; background: rgba(6,10,15,.82);
+      border: 1px solid var(--line); font-size: 10px;
+      pointer-events: none;
+    }
+    .section {
+      padding: 17px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .section-title {
+      margin: 0 0 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      color: #e8eef5; font-size: 12px; font-weight: 850;
+    }
+    .section-title span { color: #6f8297; font-size: 9px; font-weight: 650; }
+    .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .theme-btn {
+      min-height: 48px; padding: 8px 9px;
+      display: flex; align-items: center; gap: 8px;
+      color: #aebdce; background: rgba(255,255,255,.028);
+      border: 1px solid var(--line); border-radius: 10px;
+      cursor: pointer; text-align: left; font-size: 10px; font-weight: 750;
+      transition: .16s ease;
+    }
+    .theme-btn:hover { color: #fff; background: rgba(255,255,255,.055); }
+    .theme-btn.active {
+      color: #fff; border-color: var(--theme-color);
+      background: color-mix(in srgb, var(--theme-color) 13%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-color) 35%, transparent);
+    }
+    .theme-dot {
+      width: 10px; height: 10px; flex: 0 0 auto; border-radius: 50%;
+      background: var(--theme-color); box-shadow: 0 0 11px var(--theme-color);
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      padding: 7px 10px; cursor: pointer; font-size: 10px;
+      color: #aebdce; background: rgba(255,255,255,.028);
+      border: 1px solid var(--line); border-radius: 999px;
+    }
+    .chip:hover { color: #fff; border-color: var(--line-strong); }
+    .chip.active {
+      color: #171208; background: var(--gold); border-color: var(--gold); font-weight: 800;
+    }
+
+    .control { margin: 13px 0 0; }
+    .control:first-child { margin-top: 0; }
+    .control-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 7px; color: #aebdce; font-size: 10px;
+    }
+    .control-head output {
+      min-width: 46px; text-align: right;
+      color: #e9d298; font: 700 10px ui-monospace, monospace;
+    }
+    input[type="range"] {
+      width: 100%; height: 4px; margin: 0;
+      appearance: none; border-radius: 99px; outline: none;
+      background: linear-gradient(90deg, #8a6d31 0 var(--fill, 50%), #2a3747 var(--fill, 50%) 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: #f0d07c; border: 2px solid #6f5728;
+      box-shadow: 0 2px 7px rgba(0,0,0,.4); cursor: grab;
+    }
+    input[type="range"]:disabled { opacity: .4; }
+    .switch-line {
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 34px; color: #aebdce; font-size: 10px;
+    }
+    .switch-line + .switch-line { border-top: 1px solid rgba(255,255,255,.045); }
+    .switch { position: relative; width: 34px; height: 19px; flex: 0 0 auto; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-track {
+      position: absolute; inset: 0; border-radius: 99px; cursor: pointer;
+      background: #2c3948; border: 1px solid #435267; transition: .16s ease;
+    }
+    .switch-track::after {
+      content: ""; position: absolute; top: 2px; left: 2px;
+      width: 13px; height: 13px; border-radius: 50%; background: #94a4b7;
+      transition: .16s ease;
+    }
+    .switch input:checked + .switch-track { background: #876b31; border-color: #c49b47; }
+    .switch input:checked + .switch-track::after { left: 17px; background: #f4d481; }
+
+    .module-list { display: flex; flex-direction: column; gap: 6px; }
+    .module-row {
+      min-height: 42px; padding: 6px 7px 6px 9px;
+      display: flex; align-items: center; gap: 7px;
+      border: 1px solid var(--line); border-radius: 9px;
+      background: rgba(255,255,255,.025); cursor: pointer;
+      transition: .14s ease;
+    }
+    .module-row:hover { border-color: var(--line-strong); }
+    .module-row.selected {
+      border-color: rgba(226,189,100,.62);
+      background: rgba(226,189,100,.075);
+    }
+    .module-row input[type="checkbox"] { accent-color: #d8ae55; }
+    .module-name { flex: 1; font-size: 10px; font-weight: 720; color: #c8d4e1; }
+    .module-name small { display: block; color: #718398; font-size: 8px; margin-top: 2px; }
+    .order-btn {
+      width: 25px; height: 25px; padding: 0;
+      border: 1px solid var(--line); border-radius: 6px;
+      background: rgba(255,255,255,.025); color: #8fa1b4;
+      cursor: pointer; font-size: 11px;
+    }
+    .order-btn:hover { color: #fff; border-color: var(--line-strong); }
+    .order-btn:disabled { opacity: .25; cursor: default; }
+
+    .selected-card {
+      padding: 12px; border-radius: 11px;
+      background: rgba(255,255,255,.035); border: 1px solid var(--line);
+    }
+    .selected-label { color: #718398; font-size: 9px; letter-spacing: .09em; }
+    .selected-name { margin-top: 4px; color: #fff; font-size: 14px; font-weight: 850; }
+    .selected-help { margin-top: 4px; color: #8496aa; font-size: 9px; line-height: 1.5; }
+    .decision-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      margin-top: 12px;
+    }
+    .decision {
+      min-height: 34px; padding: 5px;
+      color: #aebdce; border: 1px solid var(--line); border-radius: 8px;
+      background: rgba(255,255,255,.025); cursor: pointer; font-size: 9px; font-weight: 750;
+    }
+    .decision:hover { color: #fff; border-color: var(--line-strong); }
+    .decision.active {
+      color: #1a1408; background: var(--gold); border-color: var(--gold);
+    }
+    textarea {
+      width: 100%; min-height: 100px; margin-top: 10px;
+      padding: 10px 11px; resize: vertical;
+      color: #e7eef6; background: #0a1119;
+      border: 1px solid var(--line-strong); border-radius: 9px;
+      outline: none; font-size: 10px; line-height: 1.6;
+    }
+    textarea:focus { border-color: #b28c44; box-shadow: 0 0 0 2px rgba(226,189,100,.09); }
+    .full-btn { width: 100%; margin-top: 9px; }
+    .notes { display: flex; flex-direction: column; gap: 7px; }
+    .note-item {
+      padding: 9px 10px; border-radius: 9px;
+      background: rgba(255,255,255,.025); border: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .note-item:hover { border-color: var(--line-strong); }
+    .note-head { display: flex; align-items: center; justify-content: space-between; }
+    .note-head b { font-size: 10px; }
+    .note-tag {
+      padding: 3px 6px; border-radius: 99px;
+      color: #e8c774; background: rgba(226,189,100,.10);
+      font-size: 8px; font-weight: 750;
+    }
+    .note-item p {
+      margin: 6px 0 0; color: #899bb0; font-size: 9px; line-height: 1.55;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .empty-note {
+      padding: 14px; border: 1px dashed var(--line-strong); border-radius: 9px;
+      color: #708296; font-size: 9px; line-height: 1.6; text-align: center;
+    }
+    .overall textarea { min-height: 88px; }
+
+    .modal {
+      position: fixed; inset: 0; z-index: 100;
+      display: none; place-items: center; padding: 24px;
+      background: rgba(2,5,9,.78); backdrop-filter: blur(8px);
+    }
+    .modal.open { display: grid; }
+    .modal-card {
+      width: min(840px, 100%); max-height: 88vh;
+      padding: 18px; display: flex; flex-direction: column; gap: 11px;
+      background: #111a25; border: 1px solid var(--line-strong);
+      border-radius: 16px; box-shadow: 0 32px 90px rgba(0,0,0,.65);
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; }
+    .modal-head b { font-size: 14px; }
+    .modal-actions { display: flex; gap: 8px; }
+    .report-text {
+      width: 100%; min-height: 430px; flex: 1;
+      margin: 0; font: 11px/1.65 ui-monospace, "Cascadia Code", monospace;
+      white-space: pre; resize: none;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; z-index: 130;
+      padding: 10px 14px; border-radius: 9px;
+      color: #151006; background: #e8c56f;
+      box-shadow: 0 12px 32px rgba(0,0,0,.4);
+      font-size: 11px; font-weight: 800;
+      opacity: 0; transform: translate(-50%, 16px); pointer-events: none;
+      transition: .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 300px minmax(400px, 1fr) 320px; }
+    }
+    @media (max-width: 960px) {
+      body { overflow: auto; }
+      .topbar { position: sticky; top: 0; z-index: 30; }
+      .workspace {
+        height: auto; min-height: calc(100vh - 64px);
+        grid-template-columns: 1fr;
+      }
+      .pane { overflow: visible; }
+      .left-pane, .right-pane { border: 0; }
+      .preview-pane { order: -1; height: 940px; border-bottom: 1px solid var(--line); }
+      .theme-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">LB</div>
+      <div>
+        <strong>自定义排版工作台</strong>
+        <span>调整数值 · 点击模块 · 填写修改意见 · 导出反馈报告</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="action danger" id="resetAll">恢复默认</button>
+      <button class="action" id="openReport">查看报告</button>
+      <button class="action primary" id="downloadReport">下载反馈报告</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="pane left-pane">
+      <section class="section">
+        <h2 class="section-title">当前界面 <span>三屏独立审阅</span></h2>
+        <div class="chip-row" id="screenTabs"></div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">当前主题 <span>逐套审阅</span></h2>
+        <div class="theme-grid" id="themeButtons"></div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">画布 <span>构图尺寸</span></h2>
+        <div class="chip-row" id="canvasPresets"></div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">快速方案 <span>可继续微调</span></h2>
+        <div class="chip-row" id="layoutPresets"></div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">布局参数 <span>实时生效</span></h2>
+        <div id="parameterControls"></div>
+        <div class="control">
+          <div class="switch-line">
+            <span>覆盖主题卡片圆角</span>
+            <label class="switch">
+              <input type="checkbox" id="overrideRadius">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="control" id="radiusControl">
+            <div class="control-head"><span>卡片圆角</span><output id="radiusOutput">10px</output></div>
+            <input type="range" id="radiusRange" min="0" max="30" step="1" value="10" disabled>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">主视觉层 <span>不影响业务字段</span></h2>
+        <div id="artControls"></div>
+        <div class="switch-line">
+          <span>显示 16px 测量网格</span>
+          <label class="switch">
+            <input type="checkbox" id="gridToggle">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">模块顺序与显示 <span>上下移动</span></h2>
+        <div class="module-list" id="moduleList"></div>
+      </section>
+    </aside>
+
+    <section class="preview-pane">
+      <iframe id="previewFrame" title="五主题排版实时预览"
+        src="phase3_theme_preview.html?embed=1&theme=eldenRing"></iframe>
+      <div class="preview-tip">直接点击画面中的模块，也可以选中并填写意见</div>
+    </section>
+
+    <aside class="pane right-pane">
+      <section class="section">
+        <h2 class="section-title">模块意见 <span>逐项标记</span></h2>
+        <div class="selected-card">
+          <div class="selected-label">当前选中</div>
+          <div class="selected-name" id="selectedName">尚未选择模块</div>
+          <div class="selected-help" id="selectedHelp">点击预览中的标题栏、摘要、时间轴、任务卡或底部导航。</div>
+          <div class="decision-grid" id="decisionGrid">
+            <button class="decision active" data-decision="未标记">未标记</button>
+            <button class="decision" data-decision="保留">保留</button>
+            <button class="decision" data-decision="移动">移动</button>
+            <button class="decision" data-decision="放大">放大</button>
+            <button class="decision" data-decision="缩小">缩小</button>
+            <button class="decision" data-decision="删除">删除</button>
+          </div>
+          <textarea id="elementComment" placeholder="例如：主任务卡再紧凑一点；“其他进行中”不要现在显示；标题栏和主视觉之间多留 12px。"></textarea>
+          <button class="action primary full-btn" id="saveElementNote">保存该模块意见</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">已记录意见 <span id="noteCount">0 项</span></h2>
+        <div class="notes" id="notesList"></div>
+      </section>
+
+      <section class="section overall">
+        <h2 class="section-title">整体排版补充 <span>自由描述</span></h2>
+        <textarea id="overallNotes" placeholder="可以写整体感觉、参考案例、不能接受的地方，或者直接写“我想要像某产品那样的信息密度”。"></textarea>
+        <button class="action full-btn" id="saveOverall">保存整体补充</button>
+      </section>
+    </aside>
+  </main>
+
+  <div class="modal" id="reportModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <b>排版工作台反馈报告</b>
+        <div class="modal-actions">
+          <button class="action" id="copyReport">复制全文</button>
+          <button class="action primary" id="downloadReportModal">下载 .md</button>
+          <button class="action" id="closeReport">关闭</button>
+        </div>
+      </div>
+      <textarea class="report-text" id="reportText" readonly></textarea>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'airport-ledger-layout-workbench-v2';
+    const frame = document.getElementById('previewFrame');
+
+    const THEMES = {
+      rose: { label: '玫瑰红与白色', color: '#e14869' },
+      sanrio: { label: '三丽鸥风', color: '#f06fa0' },
+      spiderverse: { label: '蜘蛛侠：纵横宇宙', color: '#36d6e7' },
+      eldenRing: { label: '艾尔登法环', color: '#d8b65e' },
+      minecraft: { label: 'Minecraft', color: '#65b83e' }
+    };
+    const SCREENS = {
+      home: {
+        label: '主页面',
+        hint: '多任务总览与快速入口',
+        modules: [
+          { id: 'header', label: '标题栏', hint: 'App 名称、主题与入口' },
+          { id: 'summary', label: '状态摘要', hint: '主标题、统计与等级' },
+          { id: 'timeline', label: '进度时间轴', hint: '通知 → 到岗 → … → 撤岗' },
+          { id: 'mainTask', label: '主任务卡', hint: '当前主要操作任务' },
+          { id: 'otherTasks', label: '其他任务', hint: '未撤岗优先的次级任务' },
+          { id: 'bottomNav', label: '底部导航', hint: '任务、导出、教学入口' }
+        ]
+      },
+      task: {
+        label: '任务界面',
+        hint: '时间记录、签单识别与台账',
+        modules: [
+          { id: 'taskHeader', label: '任务标题栏', hint: '返回、机位、航班、字段与重置' },
+          { id: 'taskTimeline', label: '任务时间轴', hint: '五个时间节点' },
+          { id: 'taskActions', label: '时间与识别操作', hint: '通知、到场、撤岗、拍签单' },
+          { id: 'taskFields', label: '业务字段区', hint: '识别结果、件数、检查人、结果' },
+          { id: 'taskBottomNav', label: '任务底部操作', hint: '行李拍照、锂电池拍照、生成台账' }
+        ]
+      },
+      teaching: {
+        label: '教学界面',
+        hint: '七步教学与现场话术',
+        modules: [
+          { id: 'teachingHeader', label: '教学标题栏', hint: '返回、步骤与跳过' },
+          { id: 'teachingProgress', label: '教学进度', hint: '七步进度条' },
+          { id: 'teachingHero', label: '教学主卡片', hint: '角色、步骤标题与说明' },
+          { id: 'teachingNote', label: '教学要点提示', hint: '本步骤只记住的三件事' },
+          { id: 'teachingControls', label: '教学操作区', hint: '上一步、下一步' }
+        ]
+      }
+    };
+    const ALL_MODULES = Object.values(SCREENS).flatMap(screen => screen.modules);
+    const MODULE_NAMES = Object.fromEntries(ALL_MODULES.map(item => [item.id, item.label]));
+    const MODULE_TO_SCREEN = Object.fromEntries(
+      Object.entries(SCREENS).flatMap(([screen, item]) => item.modules.map(module => [module.id, screen]))
+    );
+    const CANVAS_PRESETS = [
+      { label: '标准 426×866', phoneW: 426, phoneH: 866 },
+      { label: '大屏 450×910', phoneW: 450, phoneH: 910 },
+      { label: '紧凑 390×820', phoneW: 390, phoneH: 820 }
+    ];
+    const PARAMS = [
+      { key: 'safeTop', label: '顶部安全起点', min: 44, max: 90, step: 1, unit: 'px' },
+      { key: 'pageX', label: '左右页边距', min: 8, max: 24, step: 1, unit: 'px' },
+      { key: 'sectionGap', label: '模块间距', min: 4, max: 20, step: 1, unit: 'px' },
+      { key: 'cardPadding', label: '任务卡内边距', min: 8, max: 20, step: 1, unit: 'px' },
+      { key: 'buttonHeight', label: '大按钮高度', min: 42, max: 66, step: 1, unit: 'px' },
+      { key: 'navHeight', label: '底部导航高度', min: 42, max: 68, step: 1, unit: 'px' }
+    ];
+    const ART_PARAMS = [
+      { key: 'artScale', label: '主视觉缩放', min: 0.65, max: 1.35, step: 0.01, unit: '×' },
+      { key: 'artX', label: '主视觉横向位置', min: -140, max: 140, step: 1, unit: 'px' },
+      { key: 'artY', label: '主视觉纵向位置', min: -120, max: 180, step: 1, unit: 'px' },
+      { key: 'artOpacity', label: '主视觉不透明度', min: 0.15, max: 1, step: 0.01, unit: '' },
+      { key: 'veilOpacity', label: '背景遮罩强度', min: 0, max: 0.65, step: 0.01, unit: '' }
+    ];
+    const DEFAULT_LAYOUT_VALUES = {
+      safeTop: 50,
+      pageX: 14,
+      sectionGap: 10,
+      cardPadding: 11,
+      buttonHeight: 47,
+      navHeight: 49,
+      artScale: 1,
+      artX: 0,
+      artY: 0,
+      artOpacity: 1,
+      veilOpacity: 0
+    };
+    function makeScreenLayout(screen) {
+      return {
+        ...DEFAULT_LAYOUT_VALUES,
+        overrideRadius: false,
+        cardRadius: 10,
+        visibility: Object.fromEntries(SCREENS[screen].modules.map(item => [item.id, true])),
+        order: SCREENS[screen].modules.map(item => item.id)
+      };
+    }
+    const DEFAULTS = {
+      theme: 'eldenRing',
+      screen: 'home',
+      phoneW: 426,
+      phoneH: 866,
+      grid: false,
+      layouts: {
+        home: makeScreenLayout('home'),
+        task: makeScreenLayout('task'),
+        teaching: makeScreenLayout('teaching')
+      },
+      screenSelected: {
+        home: 'mainTask',
+        task: 'taskActions',
+        teaching: 'teachingHero'
+      },
+      notes: {},
+      overall: ''
+    };
+    const LAYOUT_PRESETS = [
+      {
+        label: '原始基准',
+        values: {
+          safeTop: 50, pageX: 14, sectionGap: 10, cardPadding: 11,
+          buttonHeight: 47, navHeight: 49, artScale: 1, artX: 0, artY: 0,
+          artOpacity: 1, veilOpacity: 0
+        }
+      },
+      {
+        label: '信息优先',
+        values: {
+          safeTop: 50, pageX: 14, sectionGap: 8, cardPadding: 10,
+          buttonHeight: 46, navHeight: 46, artScale: 0.9, artX: 8, artY: 0,
+          artOpacity: 0.58, veilOpacity: 0.26
+        }
+      },
+      {
+        label: '主视觉优先',
+        values: {
+          safeTop: 54, pageX: 14, sectionGap: 12, cardPadding: 12,
+          buttonHeight: 50, navHeight: 52, artScale: 1.18, artX: 0, artY: 18,
+          artOpacity: 1, veilOpacity: 0
+        }
+      },
+      {
+        label: '更多留白',
+        values: {
+          safeTop: 58, pageX: 16, sectionGap: 14, cardPadding: 14,
+          buttonHeight: 52, navHeight: 54, artScale: 1.05, artX: 0, artY: 4,
+          artOpacity: 0.86, veilOpacity: 0.12
+        }
+      }
+    ];
+
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function loadState() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (!stored) return clone(DEFAULTS);
+        const restored = { ...clone(DEFAULTS), ...stored };
+        restored.layouts = { ...clone(DEFAULTS.layouts), ...(stored.layouts || {}) };
+        restored.screenSelected = {
+          ...clone(DEFAULTS.screenSelected),
+          ...(stored.screenSelected || {})
+        };
+        Object.keys(SCREENS).forEach(screen => {
+          const base = makeScreenLayout(screen);
+          const storedOrder = Array.isArray(restored.layouts[screen]?.order)
+            ? restored.layouts[screen].order.filter(id => base.order.includes(id))
+            : [];
+          restored.layouts[screen] = {
+            ...base,
+            ...(restored.layouts[screen] || {}),
+            visibility: {
+              ...base.visibility,
+              ...(restored.layouts[screen]?.visibility || {})
+            },
+            order: [
+              ...storedOrder,
+              ...base.order.filter(id => !storedOrder.includes(id))
+            ]
+          };
+        });
+        restored.notes = stored.notes || {};
+        return restored;
+      } catch (_) {
+        return clone(DEFAULTS);
+      }
+    }
+
+    let state = loadState();
+    const initialScreen = new URLSearchParams(location.search).get('screen');
+    if (initialScreen && SCREENS[initialScreen]) {
+      state.screen = initialScreen;
+    }
+    function currentLayout() {
+      return state.layouts[state.screen];
+    }
+    function currentSelected() {
+      return state.screenSelected[state.screen] || SCREENS[state.screen].modules[0].id;
+    }
+    function moduleMeta(id) {
+      return ALL_MODULES.find(item => item.id === id);
+    }
+    let decision = state.notes[currentSelected()]?.decision || '未标记';
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove('show'), 1700);
+    }
+
+    function settingsPayload() {
+      const layout = currentLayout();
+      const settings = {
+        phoneW: state.phoneW,
+        phoneH: state.phoneH,
+        safeTop: layout.safeTop,
+        pageX: layout.pageX,
+        sectionGap: layout.sectionGap,
+        cardPadding: layout.cardPadding,
+        buttonHeight: layout.buttonHeight,
+        navHeight: layout.navHeight,
+        artScale: layout.artScale,
+        artX: layout.artX,
+        artY: layout.artY,
+        artOpacity: layout.artOpacity,
+        veilOpacity: layout.veilOpacity,
+        grid: state.grid,
+        visibility: layout.visibility,
+        order: layout.order
+      };
+      if (layout.overrideRadius) settings.cardRadius = layout.cardRadius;
+      return settings;
+    }
+
+    function sendSettings() {
+      if (!frame.contentWindow) return;
+      frame.contentWindow.postMessage(
+        {
+          type: 'layout-settings',
+          theme: state.theme,
+          screen: state.screen,
+          settings: settingsPayload(),
+          selected: currentSelected()
+        },
+        '*'
+      );
+    }
+
+    function renderScreenTabs() {
+      const host = document.getElementById('screenTabs');
+      host.innerHTML = Object.entries(SCREENS).map(([id, item]) => `
+        <button class="chip ${state.screen === id ? 'active' : ''}" data-screen-pick="${id}">
+          ${item.label}
+        </button>
+      `).join('');
+      host.querySelectorAll('[data-screen-pick]').forEach(button => {
+        button.addEventListener('click', () => {
+          const next = button.dataset.screenPick;
+          if (!SCREENS[next]) return;
+          state.screen = next;
+          decision = state.notes[currentSelected()]?.decision || '未标记';
+          persist();
+          renderAllControls();
+          renderInspector();
+          sendSettings();
+        });
+      });
+    }
+
+    function renderThemes() {
+      const host = document.getElementById('themeButtons');
+      host.innerHTML = Object.entries(THEMES).map(([id, item]) => `
+        <button class="theme-btn ${state.theme === id ? 'active' : ''}"
+          style="--theme-color:${item.color}" data-theme-pick="${id}">
+          <i class="theme-dot"></i>${item.label}
+        </button>
+      `).join('');
+      host.querySelectorAll('[data-theme-pick]').forEach(button => {
+        button.addEventListener('click', () => {
+          state.theme = button.dataset.themePick;
+          persist();
+          renderThemes();
+          sendSettings();
+        });
+      });
+    }
+
+    function renderCanvasPresets() {
+      const host = document.getElementById('canvasPresets');
+      host.innerHTML = CANVAS_PRESETS.map(item => `
+        <button class="chip ${state.phoneW === item.phoneW && state.phoneH === item.phoneH ? 'active' : ''}"
+          data-canvas="${item.phoneW}x${item.phoneH}">${item.label}</button>
+      `).join('');
+      host.querySelectorAll('[data-canvas]').forEach(button => {
+        button.addEventListener('click', () => {
+          [state.phoneW, state.phoneH] = button.dataset.canvas.split('x').map(Number);
+          persist();
+          renderCanvasPresets();
+          sendSettings();
+        });
+      });
+    }
+
+    function renderLayoutPresets() {
+      const host = document.getElementById('layoutPresets');
+      host.innerHTML = LAYOUT_PRESETS.map((item, index) => `
+        <button class="chip" data-layout-preset="${index}">${item.label}</button>
+      `).join('');
+      host.querySelectorAll('[data-layout-preset]').forEach(button => {
+        button.addEventListener('click', () => {
+          Object.assign(currentLayout(), LAYOUT_PRESETS[Number(button.dataset.layoutPreset)].values);
+          persist();
+          renderAllControls();
+          sendSettings();
+          showToast(`已应用：${LAYOUT_PRESETS[Number(button.dataset.layoutPreset)].label}`);
+        });
+      });
+    }
+
+    function valueDisplay(param, value) {
+      if (param.unit === '×') return `${Number(value).toFixed(2)}×`;
+      if (param.unit === 'px') return `${Math.round(value)}px`;
+      return `${Math.round(value * 100)}%`;
+    }
+
+    function renderRangeControl(param) {
+      const value = currentLayout()[param.key];
+      const percent = ((value - param.min) / (param.max - param.min)) * 100;
+      return `
+        <div class="control">
+          <div class="control-head">
+            <span>${param.label}</span>
+            <output data-output="${param.key}">${valueDisplay(param, value)}</output>
+          </div>
+          <input type="range" data-param="${param.key}"
+            min="${param.min}" max="${param.max}" step="${param.step}"
+            value="${value}" style="--fill:${percent}%">
+        </div>
+      `;
+    }
+
+    function bindRangeControls(host) {
+      host.querySelectorAll('[data-param]').forEach(input => {
+        input.addEventListener('input', () => {
+          const param = [...PARAMS, ...ART_PARAMS].find(item => item.key === input.dataset.param);
+          const value = Number(input.value);
+          currentLayout()[param.key] = value;
+          const percent = ((value - param.min) / (param.max - param.min)) * 100;
+          input.style.setProperty('--fill', `${percent}%`);
+          host.querySelector(`[data-output="${param.key}"]`).textContent = valueDisplay(param, value);
+          persist();
+          sendSettings();
+        });
+      });
+    }
+
+    function renderParameterControls() {
+      const host = document.getElementById('parameterControls');
+      host.innerHTML = PARAMS.map(renderRangeControl).join('');
+      bindRangeControls(host);
+    }
+
+    function renderArtControls() {
+      const host = document.getElementById('artControls');
+      host.innerHTML = ART_PARAMS.map(renderRangeControl).join('');
+      bindRangeControls(host);
+      const radiusRange = document.getElementById('radiusRange');
+      const radiusOutput = document.getElementById('radiusOutput');
+      const override = document.getElementById('overrideRadius');
+      const layout = currentLayout();
+      radiusRange.disabled = !layout.overrideRadius;
+      radiusRange.value = layout.cardRadius;
+      radiusOutput.textContent = `${layout.cardRadius}px`;
+      radiusRange.style.setProperty(
+        '--fill',
+        `${((layout.cardRadius - radiusRange.min) / (radiusRange.max - radiusRange.min)) * 100}%`
+      );
+      override.checked = layout.overrideRadius;
+    }
+
+    function renderModules() {
+      const host = document.getElementById('moduleList');
+      const layout = currentLayout();
+      host.innerHTML = layout.order.map((id, index) => {
+        const module = moduleMeta(id) || { label: id, hint: '' };
+        return `
+          <div class="module-row ${currentSelected() === id ? 'selected' : ''}" data-module-row="${id}">
+            <input type="checkbox" data-visible="${id}" ${layout.visibility[id] !== false ? 'checked' : ''}
+              title="显示或隐藏">
+            <div class="module-name">${module.label}<small>${module.hint}</small></div>
+            <button class="order-btn" data-move="${id}" data-direction="-1" ${index === 0 ? 'disabled' : ''}>↑</button>
+            <button class="order-btn" data-move="${id}" data-direction="1" ${index === layout.order.length - 1 ? 'disabled' : ''}>↓</button>
+          </div>
+        `;
+      }).join('');
+      host.querySelectorAll('[data-visible]').forEach(input => {
+        input.addEventListener('click', event => event.stopPropagation());
+        input.addEventListener('change', () => {
+          currentLayout().visibility[input.dataset.visible] = input.checked;
+          persist();
+          sendSettings();
+        });
+      });
+      host.querySelectorAll('[data-move]').forEach(button => {
+        button.addEventListener('click', event => {
+          event.stopPropagation();
+          const id = button.dataset.move;
+          const direction = Number(button.dataset.direction);
+          const order = currentLayout().order;
+          const index = order.indexOf(id);
+          const next = index + direction;
+          if (next < 0 || next >= order.length) return;
+          [order[index], order[next]] = [order[next], order[index]];
+          persist();
+          renderModules();
+          sendSettings();
+        });
+      });
+      host.querySelectorAll('[data-module-row]').forEach(row => {
+        row.addEventListener('click', () => selectModule(row.dataset.moduleRow, true));
+      });
+    }
+
+    function renderAllControls() {
+      renderScreenTabs();
+      renderCanvasPresets();
+      renderLayoutPresets();
+      renderParameterControls();
+      renderArtControls();
+      renderModules();
+      document.getElementById('gridToggle').checked = Boolean(state.grid);
+    }
+
+    function selectModule(id, notifyFrame = false) {
+      if (!MODULE_NAMES[id]) return;
+      const moduleScreen = MODULE_TO_SCREEN[id];
+      if (moduleScreen && moduleScreen !== state.screen) {
+        state.screen = moduleScreen;
+        renderAllControls();
+        sendSettings();
+      }
+      state.screenSelected[state.screen] = id;
+      decision = state.notes[id]?.decision || '未标记';
+      persist();
+      renderModules();
+      renderInspector();
+      if (notifyFrame && frame.contentWindow) {
+        frame.contentWindow.postMessage({ type: 'select-element', id }, '*');
+      }
+    }
+
+    function renderInspector() {
+      const id = currentSelected();
+      const module = moduleMeta(id);
+      document.getElementById('selectedName').textContent = module ? module.label : '尚未选择模块';
+      document.getElementById('selectedHelp').textContent =
+        module ? `${module.hint}。可以写尺寸、位置、层级、是否保留或删除。` :
+        '点击预览中的标题栏、摘要、时间轴、任务卡或底部导航。';
+      document.getElementById('elementComment').value = state.notes[id]?.text || '';
+      document.querySelectorAll('.decision').forEach(button => {
+        button.classList.toggle('active', button.dataset.decision === decision);
+      });
+      renderNotes();
+    }
+
+    function renderNotes() {
+      const entries = Object.entries(state.notes).filter(([, note]) => note && (note.text || note.decision !== '未标记'));
+      document.getElementById('noteCount').textContent = `${entries.length} 项`;
+      const host = document.getElementById('notesList');
+      if (!entries.length) {
+        host.innerHTML = '<div class="empty-note">还没有记录。选中一个模块，写一句意见并保存。</div>';
+        return;
+      }
+      host.innerHTML = entries.map(([id, note]) => `
+        <div class="note-item" data-note-id="${id}">
+          <div class="note-head">
+            <b>${MODULE_NAMES[id] || id}</b>
+            <span class="note-tag">${note.decision || '未标记'}</span>
+          </div>
+          <p>${escapeHtml(note.text || '（无文字说明）')}</p>
+        </div>
+      `).join('');
+      host.querySelectorAll('[data-note-id]').forEach(item => {
+        item.addEventListener('click', () => selectModule(item.dataset.noteId, true));
+      });
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[char]);
+    }
+
+    document.querySelectorAll('.decision').forEach(button => {
+      button.addEventListener('click', () => {
+        decision = button.dataset.decision;
+        renderInspector();
+      });
+    });
+    document.getElementById('saveElementNote').addEventListener('click', () => {
+      const selected = currentSelected();
+      if (!selected) {
+        showToast('请先选择一个模块');
+        return;
+      }
+      state.notes[selected] = {
+        decision,
+        text: document.getElementById('elementComment').value.trim(),
+        updatedAt: new Date().toISOString()
+      };
+      persist();
+      renderNotes();
+      showToast(`已保存：${MODULE_NAMES[selected]}`);
+    });
+    document.getElementById('saveOverall').addEventListener('click', () => {
+      state.overall = document.getElementById('overallNotes').value;
+      persist();
+      showToast('整体补充已保存');
+    });
+    document.getElementById('overallNotes').addEventListener('input', event => {
+      state.overall = event.target.value;
+      persist();
+    });
+    document.getElementById('overrideRadius').addEventListener('change', event => {
+      currentLayout().overrideRadius = event.target.checked;
+      persist();
+      renderArtControls();
+      sendSettings();
+    });
+    document.getElementById('radiusRange').addEventListener('input', event => {
+      currentLayout().cardRadius = Number(event.target.value);
+      document.getElementById('radiusOutput').textContent = `${currentLayout().cardRadius}px`;
+      event.target.style.setProperty(
+        '--fill',
+        `${((currentLayout().cardRadius - event.target.min) / (event.target.max - event.target.min)) * 100}%`
+      );
+      persist();
+      sendSettings();
+    });
+    document.getElementById('gridToggle').addEventListener('change', event => {
+      state.grid = event.target.checked;
+      persist();
+      sendSettings();
+    });
+
+    function buildReport() {
+      const lines = [];
+      lines.push('# 现场安检台账排版工作台反馈');
+      lines.push('');
+      lines.push(`- 当前主题：${THEMES[state.theme].label}`);
+      lines.push(`- 当前正在查看：${SCREENS[state.screen].label}`);
+      lines.push(`- 画布：${state.phoneW} × ${state.phoneH}`);
+      lines.push('');
+
+      const notes = Object.entries(state.notes).filter(([, note]) => note && (note.text || note.decision !== '未标记'));
+
+      Object.entries(SCREENS).forEach(([screenId, screenMeta]) => {
+        const layout = state.layouts[screenId];
+        lines.push(`## ${screenMeta.label}`);
+        lines.push('');
+        lines.push('### 布局参数');
+        lines.push('');
+        lines.push(`- 顶部安全起点：${layout.safeTop}px`);
+        lines.push(`- 左右页边距：${layout.pageX}px`);
+        lines.push(`- 模块间距：${layout.sectionGap}px`);
+        lines.push(`- 任务卡内边距：${layout.cardPadding}px`);
+        lines.push(`- 大按钮高度：${layout.buttonHeight}px`);
+        lines.push(`- 底部导航高度：${layout.navHeight}px`);
+        lines.push(`- 主视觉缩放：${Number(layout.artScale).toFixed(2)}×`);
+        lines.push(`- 主视觉位置：X ${layout.artX}px / Y ${layout.artY}px`);
+        lines.push(`- 主视觉不透明度：${Math.round(layout.artOpacity * 100)}%`);
+        lines.push(`- 背景遮罩：${Math.round(layout.veilOpacity * 100)}%`);
+        lines.push(`- 卡片圆角覆盖：${layout.overrideRadius ? `${layout.cardRadius}px` : '不覆盖，使用主题默认值'}`);
+        lines.push('');
+        lines.push('### 模块顺序与显示');
+        lines.push('');
+        layout.order.forEach((id, index) => {
+          lines.push(`${index + 1}. ${MODULE_NAMES[id] || id}：${layout.visibility[id] === false ? '隐藏' : '显示'}`);
+        });
+        lines.push('');
+        lines.push('### 模块修改意见');
+        lines.push('');
+        const screenNotes = notes.filter(([id]) => MODULE_TO_SCREEN[id] === screenId);
+        if (!screenNotes.length) {
+          lines.push('暂无逐项意见。');
+        } else {
+          screenNotes.forEach(([id, note]) => {
+            lines.push(`#### ${MODULE_NAMES[id] || id}`);
+            lines.push('');
+            lines.push(`- 处理意见：${note.decision || '未标记'}`);
+            lines.push(`- 详细说明：${note.text || '（无）'}`);
+            lines.push('');
+          });
+        }
+        lines.push('');
+      });
+
+      lines.push('## 整体排版补充');
+      lines.push('');
+      lines.push(state.overall.trim() || '暂无。');
+      lines.push('');
+      return lines.join('\n');
+    }
+
+    function openReport() {
+      document.getElementById('reportText').value = buildReport();
+      document.getElementById('reportModal').classList.add('open');
+    }
+    function downloadReport() {
+      const blob = new Blob([buildReport()], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `排版工作台反馈-${new Date().toISOString().slice(0, 10)}.md`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('反馈报告已下载');
+    }
+    async function copyReport() {
+      const text = buildReport();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_) {
+        const area = document.getElementById('reportText');
+        area.focus();
+        area.select();
+        document.execCommand('copy');
+      }
+      showToast('反馈报告已复制');
+    }
+    document.getElementById('openReport').addEventListener('click', openReport);
+    document.getElementById('downloadReport').addEventListener('click', downloadReport);
+    document.getElementById('downloadReportModal').addEventListener('click', downloadReport);
+    document.getElementById('copyReport').addEventListener('click', copyReport);
+    document.getElementById('closeReport').addEventListener('click', () => {
+      document.getElementById('reportModal').classList.remove('open');
+    });
+    document.getElementById('reportModal').addEventListener('click', event => {
+      if (event.target.id === 'reportModal') event.target.classList.remove('open');
+    });
+    document.getElementById('resetAll').addEventListener('click', () => {
+      if (!confirm('恢复默认会清除参数和已写意见，是否继续？')) return;
+      state = clone(DEFAULTS);
+      decision = '未标记';
+      persist();
+      document.getElementById('overallNotes').value = '';
+      renderThemes();
+      renderAllControls();
+      renderInspector();
+      sendSettings();
+      showToast('已恢复默认');
+    });
+
+    window.addEventListener('message', event => {
+      const message = event.data;
+      if (!message || message.type !== 'preview-element-selected') return;
+      selectModule(message.id, false);
+    });
+    frame.addEventListener('load', () => {
+      setTimeout(sendSettings, 80);
+    });
+
+    renderThemes();
+    renderAllControls();
+    document.getElementById('overallNotes').value = state.overall || '';
+    renderInspector();
+    setTimeout(sendSettings, 180);
+  </script>
+</body>
+</html>

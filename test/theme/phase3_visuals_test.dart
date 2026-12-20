@@ -89,6 +89,9 @@ void main() {
     expect(html, contains('大法环'));
     expect(html, contains('THWIP!'));
     expect(html, contains('离线音效'));
+    expect(html, contains('data-screen="home"'));
+    expect(html, contains('data-screen="task"'));
+    expect(html, contains('data-screen="teaching"'));
 
     const List<String> effects = <String>[
       'new_task',
@@ -118,5 +121,22 @@ void main() {
         );
       }
     }
+  });
+
+  test('custom layout workbench exposes live controls and exportable notes', () {
+    final File workbench = File('preview/layout_workbench.html');
+    expect(workbench.existsSync(), isTrue);
+    final String html = workbench.readAsStringSync();
+    expect(html, contains('自定义排版工作台'));
+    expect(html, contains('layout-settings'));
+    expect(html, contains('preview-element-selected'));
+    expect(html, contains('下载反馈报告'));
+    expect(html, contains('localStorage'));
+    expect(html, contains('phase3_theme_preview.html?embed=1'));
+    expect(html, contains('主页面'));
+    expect(html, contains('任务界面'));
+    expect(html, contains('教学界面'));
+    expect(html, contains('teachingProgress'));
+    expect(html, contains('taskTimeline'));
   });
 }

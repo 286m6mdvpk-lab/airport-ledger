@@ -79,8 +79,8 @@
       background: #5fd38d; box-shadow: 0 0 12px #5fd38d;
     }
     .phone {
-      width: 426px;
-      height: 866px;
+      width: var(--phone-w, 426px);
+      height: var(--phone-h, 866px);
       margin: 0 auto;
       padding: 10px;
       border-radius: 45px;
@@ -118,10 +118,129 @@
     .app-shell {
       position: relative; z-index: 2;
       height: 100%;
-      padding: 50px 14px 16px;
+      padding: var(--safe-top, 50px) var(--page-x, 14px) var(--page-bottom, 16px);
       display: flex; flex-direction: column;
-      gap: 10px;
+      gap: var(--section-gap, 10px);
     }
+    .screen-view { display: none !important; }
+    .screen-view.active { display: flex !important; }
+    .screen-title-row {
+      display: flex; align-items: center; gap: 8px;
+      min-height: 54px; padding: 7px 9px;
+      border-radius: var(--head-radius, 13px);
+      background: var(--head-bg, rgba(255,255,255,.9));
+      border: var(--head-border, 1px solid rgba(0,0,0,.08));
+      box-shadow: var(--head-shadow, 0 9px 24px rgba(0,0,0,.13));
+      backdrop-filter: blur(9px);
+    }
+    .screen-title-row .back {
+      width: 33px; height: 33px; display: grid; place-items: center;
+      border: 0; border-radius: 8px; color: var(--text);
+      background: var(--chip-bg, rgba(0,0,0,.05)); font-size: 17px;
+    }
+    .screen-title-copy { flex: 1; min-width: 0; }
+    .screen-title-copy strong { display: block; font-size: 15px; line-height: 1.1; }
+    .screen-title-copy span {
+      display: block; margin-top: 3px; color: var(--muted);
+      font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .tiny-action {
+      border: 0; border-radius: 7px; padding: 6px 8px;
+      color: var(--primary); background: var(--chip-bg, rgba(0,0,0,.05));
+      font-size: 8px; font-weight: 850;
+    }
+    .task-screen .timeline { padding-top: 0; }
+    .task-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .task-actions .big-btn { min-height: 42px; }
+    .task-actions .scan-wide { grid-column: 1 / -1; }
+    .task-scroll { display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+    .task-hero-card {
+      padding: 11px;
+      border-radius: var(--card-radius, 10px);
+      background: var(--card-bg);
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+      box-shadow: var(--card-shadow, 0 8px 22px rgba(0,0,0,.12));
+    }
+    .task-hero-top { display: flex; align-items: center; gap: 10px; }
+    .task-hero-top .task-avatar { width: 51px; height: 51px; }
+    .task-hero-top h3 { margin: 0; font-size: 16px; letter-spacing: -.03em; }
+    .task-hero-top p { margin: 3px 0 0; color: var(--muted); font-size: 8px; }
+    .field-pairs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      margin-top: 10px;
+    }
+    .field-chip {
+      padding: 7px 8px; border-radius: 7px;
+      background: var(--sentence-bg, rgba(0,0,0,.035));
+      border: var(--sentence-border, 1px solid rgba(0,0,0,.08));
+    }
+    .field-chip span { display: block; color: var(--muted); font-size: 7px; }
+    .field-chip b { display: block; margin-top: 2px; font-size: 10px; }
+    .task-insight {
+      padding: 10px 11px;
+      border-radius: var(--card-radius, 10px);
+      background: var(--card-bg);
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+    }
+    .task-insight strong { display: block; font-size: 10px; }
+    .task-insight p { margin: 5px 0 0; color: var(--muted); font-size: 8px; line-height: 1.55; }
+    .task-bottom {
+      margin-top: auto; display: grid; grid-template-columns: 1fr 1fr 1.15fr;
+      gap: 7px; padding: 7px;
+      border-radius: var(--card-radius, 12px);
+      background: var(--nav-bg, rgba(255,255,255,.86));
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+      box-shadow: var(--card-shadow, 0 8px 22px rgba(0,0,0,.12));
+    }
+    .task-bottom .big-btn { min-height: 45px; font-size: 9px; }
+
+    .step-meter {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      gap: 4px; padding: 3px 2px;
+    }
+    .step-meter i {
+      display: block; height: 5px; border-radius: 99px;
+      background: var(--line-color, rgba(0,0,0,.14));
+    }
+    .step-meter i.done { background: var(--primary); }
+    .teaching-hero {
+      padding: 1px; border-radius: var(--card-radius, 14px);
+      background: var(--card-bg);
+      border: var(--card-border, 1px solid rgba(0,0,0,.1));
+      box-shadow: var(--card-shadow, 0 8px 22px rgba(0,0,0,.12));
+      overflow: hidden;
+    }
+    .teaching-art {
+      min-height: 184px; padding: 18px 16px 12px;
+      display: flex; align-items: center; gap: 14px;
+      background:
+        radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--primary) 23%, transparent), transparent 42%),
+        var(--sentence-bg, rgba(0,0,0,.03));
+    }
+    .teaching-art .task-avatar { width: 108px; height: 108px; flex: 0 0 auto; }
+    .teaching-copy { flex: 1; min-width: 0; }
+    .teaching-copy small {
+      color: var(--primary); font-size: 8px; font-weight: 900; letter-spacing: .12em;
+    }
+    .teaching-copy h2 {
+      margin: 6px 0 7px; font-size: 23px; line-height: 1.06; letter-spacing: -.045em;
+    }
+    .teaching-copy p { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.6; }
+    .teaching-detail { padding: 12px 14px 14px; }
+    .teaching-detail b { display: block; font-size: 11px; }
+    .teaching-detail p { margin: 5px 0 0; color: var(--muted); font-size: 9px; line-height: 1.62; }
+    .prompt-box {
+      margin-top: 10px; padding: 10px 11px;
+      background: var(--sentence-bg, rgba(0,0,0,.03));
+      border: var(--sentence-border, 1px dashed rgba(0,0,0,.16));
+      border-radius: 9px;
+      font: 9px/1.55 ui-monospace, "Cascadia Code", monospace;
+      color: var(--text);
+    }
+    .teaching-controls {
+      margin-top: auto; display: grid; grid-template-columns: .8fr 1.2fr; gap: 8px;
+    }
+    .teaching-controls .big-btn { min-height: 50px; }
     .app-head {
       min-height: 64px;
       display: flex; align-items: center; gap: 10px;
@@ -194,7 +313,7 @@
       height: 1px; background: var(--line-color, rgba(0,0,0,.16));
     }
     .task-card {
-      padding: 11px;
+      padding: var(--card-padding, 11px);
       border-radius: var(--card-radius, 10px);
       background: var(--card-bg);
       border: var(--card-border, 1px solid rgba(0,0,0,.1));
@@ -222,7 +341,7 @@
     .task-time span { color: var(--muted); font-size: 8px; }
     .task-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .big-btn {
-      min-height: 47px; border: var(--button-border, 1px solid rgba(0,0,0,.12));
+      min-height: var(--button-height, 47px); border: var(--button-border, 1px solid rgba(0,0,0,.12));
       border-radius: var(--button-radius, 9px);
       color: var(--button-text, #fff);
       background: var(--button-bg);
@@ -255,6 +374,7 @@
       margin: 1px 3px -2px; color: var(--muted); font-size: 8px;
       letter-spacing: .08em; text-transform: uppercase;
     }
+    #otherTasks { display: flex; flex-direction: column; gap: 10px; }
     .list-heading b { color: var(--text); font-size: 9px; letter-spacing: .02em; }
     .mini-task {
       display: flex; align-items: center; gap: 9px;
@@ -277,7 +397,7 @@
     }
     .bottom-nav {
       margin-top: auto;
-      min-height: 49px;
+      min-height: var(--nav-height, 49px);
       display: grid; grid-template-columns: 1fr 1fr 1fr;
       gap: 7px; padding: 7px;
       background: var(--nav-bg, rgba(255,255,255,.86));
@@ -299,16 +419,50 @@
     .scene {
       position: absolute; inset: 0; width: 100%; height: 100%;
       z-index: 0; pointer-events: none; opacity: 0;
+      transform:
+        translate(var(--art-x, 0px), var(--art-y, 0px))
+        scale(var(--art-scale, 1));
+      transform-origin: center center;
       transition: opacity .3s ease;
     }
     [data-theme="rose"] .scene-rose,
     [data-theme="sanrio"] .scene-sanrio,
     [data-theme="spiderverse"] .scene-spider,
     [data-theme="eldenRing"] .scene-elden,
-    [data-theme="minecraft"] .scene-minecraft { opacity: 1; }
+    [data-theme="minecraft"] .scene-minecraft { opacity: var(--art-opacity, 1); }
+    .scene-veil {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      opacity: var(--veil-opacity, 0);
+      background: var(--veil-color, #0d1118);
+      transition: opacity .2s ease, background .3s ease;
+    }
+    .grid-overlay {
+      position: absolute; inset: 0; z-index: 28; pointer-events: none;
+      opacity: 0; transition: opacity .18s ease;
+      background-image:
+        linear-gradient(rgba(255,45,120,.24) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(48,181,255,.24) 1px, transparent 1px);
+      background-size: 16px 16px;
+      box-shadow: inset 16px 0 rgba(255,205,70,.08), inset -16px 0 rgba(255,205,70,.08);
+    }
+    .wb-grid .grid-overlay { opacity: 1; }
+    .wb-selected {
+      outline: 3px dashed #ffd35d !important;
+      outline-offset: 3px !important;
+    }
+    body.embed { background: #080d14; }
+    body.embed .topbar,
+    body.embed .right-column { display: none !important; }
+    body.embed .layout {
+      width: 100%; max-width: none; margin: 0; padding: 18px 10px 28px;
+      display: block;
+    }
+    body.embed .phone-column { position: static; }
+    body.embed .phone-caption { width: min(100%, 440px); margin: 0 auto 10px; }
 
     [data-theme="rose"] {
       --screen-bg: linear-gradient(#fffbf8, #f8e8eb);
+      --veil-color: #fff8f5;
       --text: #28191d; --muted: #80686d;
       --primary: #b9183f; --line-color: rgba(185,24,63,.18);
       --head-bg: rgba(255,255,255,.82); --head-radius: 13px;
@@ -330,6 +484,7 @@
     }
     [data-theme="sanrio"] {
       --screen-bg: linear-gradient(#fff8df, #e3f6ff 72%, #fff2f8);
+      --veil-color: #fff7dc;
       --text: #47313a; --muted: #806772;
       --primary: #e84c88; --line-color: rgba(232,76,136,.19);
       --head-bg: rgba(255,254,252,.73); --head-radius: 23px;
@@ -354,6 +509,7 @@
     }
     [data-theme="spiderverse"] {
       --screen-bg: linear-gradient(145deg, #f5f0e8, #d9e8f4);
+      --veil-color: #f7f2e9;
       --text: #11151c; --muted: #475767;
       --primary: #1768d5; --line-color: #090b0f;
       --head-bg: rgba(255,254,248,.88); --head-radius: 0px;
@@ -379,6 +535,7 @@
     }
     [data-theme="eldenRing"] {
       --screen-bg: linear-gradient(#10141c, #26251f);
+      --veil-color: #0c1118;
       --text: #f5f0df; --muted: #c2b9a5; --status: #f5f0df;
       --primary: #d8b65e; --line-color: rgba(225,191,99,.30);
       --head-bg: rgba(24,24,23,.50); --head-radius: 5px;
@@ -404,6 +561,7 @@
     }
     [data-theme="minecraft"] {
       --screen-bg: linear-gradient(#72c5f4, #e9f8ff 72%, #754c27);
+      --veil-color: #dff5ff;
       --text: #2a251e; --muted: #60574b;
       --primary: #347927; --line-color: rgba(28,58,25,.38);
       --head-bg: rgba(247,231,192,.86); --head-radius: 0px;
@@ -683,8 +841,10 @@
             <path d="M0 742H390V754H0Z" fill="#3b772b" opacity=".85"/>
           </svg>
 
-          <div class="app-shell">
-            <div class="app-head">
+          <div class="scene-veil"></div>
+          <div class="grid-overlay"></div>
+          <div class="app-shell screen-view active" id="appShell" data-screen="home">
+            <div class="app-head" data-wb="header" title="点击选择：标题栏">
               <div class="mini-avatar" id="headAvatar"></div>
               <div class="app-name">
                 <strong>现场安检台账</strong>
@@ -693,19 +853,19 @@
               <button class="gear" aria-label="设置" data-sound="theme_switch">⚙</button>
             </div>
 
-            <section class="summary">
+            <section class="summary" data-wb="summary" title="点击选择：状态摘要">
               <div class="summary-kicker">TODAY'S WATCH</div>
               <h2 id="summaryTitle">赐福指引着任务</h2>
               <p id="summaryText">3 个任务进行中 · 今日已完成 7 单</p>
               <span class="summary-badge" id="summaryBadge">LV.4</span>
             </section>
 
-            <div class="timeline" id="timeline">
+            <div class="timeline" id="timeline" data-wb="timeline" title="点击选择：时间轴">
               <div class="node done">通知</div><div class="node done">到岗</div><div class="node done">开始</div>
               <div class="node">完毕</div><div class="node">撤岗</div>
             </div>
 
-            <article class="task-card">
+            <article class="task-card" data-wb="mainTask" title="点击选择：主任务卡">
               <div class="task-top">
                 <div class="task-avatar" id="mainAvatar"></div>
                 <div class="task-title">
@@ -730,28 +890,128 @@
               </div>
             </article>
 
-            <div class="list-heading"><b>其他进行中</b><span>按未撤岗优先置顶</span></div>
-            <div class="mini-task">
-              <div class="task-avatar" id="miniAvatarA"></div>
-              <div class="mini-task-main">
-                <strong>574B · ZH9521</strong>
-                <span>溢出行李安检 · 0557 通知</span>
+            <div id="otherTasks" data-wb="otherTasks">
+              <div class="list-heading"><b>其他进行中</b><span>按未撤岗优先置顶</span></div>
+              <div class="mini-task">
+                <div class="task-avatar" id="miniAvatarA"></div>
+                <div class="mini-task-main">
+                  <strong>574B · ZH9521</strong>
+                  <span>溢出行李安检 · 0557 通知</span>
+                </div>
+                <span class="mini-status">已接通知</span>
               </div>
-              <span class="mini-status">已接通知</span>
-            </div>
-            <div class="mini-task">
-              <div class="task-avatar" id="miniAvatarB"></div>
-              <div class="mini-task-main">
-                <strong>592A · MU5337</strong>
-                <span>登机口行李延伸服务 · 0608 通知</span>
+              <div class="mini-task">
+                <div class="task-avatar" id="miniAvatarB"></div>
+                <div class="mini-task-main">
+                  <strong>592A · MU5337</strong>
+                  <span>登机口行李延伸服务 · 0608 通知</span>
+                </div>
+                <span class="mini-status">待到场</span>
               </div>
-              <span class="mini-status">待到场</span>
             </div>
 
-            <div class="bottom-nav">
+            <div class="bottom-nav" data-wb="bottomNav" title="点击选择：底部导航">
               <button class="nav-item active" data-sound="theme_switch"><span>▦</span>任务</button>
               <button class="nav-item" data-sound="pdf_done"><span>▤</span>合并导出</button>
               <button class="nav-item" data-sound="teach_next"><span>◈</span>教学模式</button>
+            </div>
+          </div>
+
+          <div class="app-shell screen-view screen-task" data-screen="task">
+            <div class="screen-title-row" data-wb="taskHeader" title="点击选择：任务标题与返回">
+              <button class="back" data-sound="teach_prev">‹</button>
+              <div class="screen-title-copy">
+                <strong>568A · CZ3561</strong>
+                <span>溢出行李安检 · 已到岗</span>
+              </div>
+              <button class="tiny-action" data-sound="edit_time">字段</button>
+              <button class="tiny-action" data-sound="warn_reset_delete">重置</button>
+            </div>
+
+            <div class="timeline" data-wb="taskTimeline" title="点击选择：任务时间轴">
+              <div class="node done">通知</div>
+              <div class="node done">到岗</div>
+              <div class="node done">开始</div>
+              <div class="node">完毕</div>
+              <div class="node">撤岗</div>
+            </div>
+
+            <div class="task-actions" data-wb="taskActions" title="点击选择：时间与识别操作">
+              <button class="big-btn" data-sound="notify"><span class="ico">🔔</span>通知</button>
+              <button class="big-btn primary" data-sound="arrive"><span class="ico">◆</span>到场</button>
+              <button class="big-btn" data-sound="leave"><span class="ico">⚑</span>撤岗</button>
+              <button class="big-btn scan scan-wide" data-sound="scan_start"><span class="ico">▣</span>拍签单识别 · PP-OCRv5 离线</button>
+            </div>
+
+            <div class="task-scroll" data-wb="taskFields" title="点击选择：业务字段与识别结果">
+              <div class="task-hero-card">
+                <div class="task-hero-top">
+                  <div class="task-avatar" id="taskAvatar"></div>
+                  <div>
+                    <h3>深圳航空 · ZH9521</h3>
+                    <p>机号 B-5778 · 登机口 568A · 2026.12.19</p>
+                  </div>
+                  <span class="level">✦ Lv.4</span>
+                </div>
+                <div class="field-pairs">
+                  <div class="field-chip"><span>开箱件数</span><b>2 件（其中一件婴儿车）</b></div>
+                  <div class="field-chip"><span>检查人</span><b>黄冠智、楚浩天</b></div>
+                  <div class="field-chip"><span>承运方</span><b>刘康林</b></div>
+                  <div class="field-chip"><span>服务方</span><b>空 · 深航默认隐藏</b></div>
+                </div>
+              </div>
+              <div class="task-insight">
+                <strong>检查结果</strong>
+                <p>未检查出锂电池设备（含锂电池设备）。签单识别结果已回填并允许人工修改，识别失败不会阻塞撤岗与台账生成。</p>
+              </div>
+            </div>
+
+            <div class="task-bottom" data-wb="taskBottomNav" title="点击选择：任务底部操作">
+              <button class="big-btn" data-sound="shutter">行李拍照</button>
+              <button class="big-btn" data-sound="battery_ok">锂电池拍照</button>
+              <button class="big-btn primary" data-sound="copy_sentence">生成台账</button>
+            </div>
+          </div>
+
+          <div class="app-shell screen-view screen-teaching" data-screen="teaching">
+            <div class="screen-title-row" data-wb="teachingHeader" title="点击选择：教学标题与步骤">
+              <button class="back" data-sound="teach_prev">‹</button>
+              <div class="screen-title-copy">
+                <strong>教学模式</strong>
+                <span>第 3 / 7 步 · 从目标到结果</span>
+              </div>
+              <button class="tiny-action" data-sound="teach_next">跳过</button>
+            </div>
+
+            <div class="step-meter" data-wb="teachingProgress" title="点击选择：教学进度">
+              <i class="done"></i><i class="done"></i><i class="done"></i>
+              <i></i><i></i><i></i><i></i>
+            </div>
+
+            <div class="teaching-hero" data-wb="teachingHero" title="点击选择：教学主卡片">
+              <div class="teaching-art">
+                <div class="task-avatar" id="teachingAvatar"></div>
+                <div class="teaching-copy">
+                  <small>STEP 03 · 下达目标</small>
+                  <h2>把目标讲清楚</h2>
+                  <p>不要只说“写个报告”。告诉智能体：机位、时间范围、统计维度、模板和交付格式。</p>
+                </div>
+              </div>
+              <div class="teaching-detail">
+                <b>现场示范</b>
+                <p>同一批巡检记录，目标越具体，结果越接近可直接审核的成品。</p>
+                <div class="prompt-box">按站内模板整理 11 月第二周航空器监护巡检记录，包含问题统计、原因分析、整改建议。</div>
+              </div>
+            </div>
+
+            <div class="teaching-detail task-hero-card" data-wb="teachingNote" title="点击选择：教学要点提示">
+              <b>这一步只记住三件事</b>
+              <p>① 说清目标　② 给出模板　③ 要求人工复核。业务规则与信息安全红线不变。</p>
+            </div>
+
+            <div class="teaching-controls" data-wb="teachingControls" title="点击选择：教学前后步骤">
+              <button class="big-btn" data-sound="teach_prev">‹ 上一步</button>
+              <button class="big-btn primary" data-sound="teach_next">下一步 ›</button>
             </div>
           </div>
         </div>
@@ -932,6 +1192,8 @@
       document.getElementById('artStage').innerHTML = stageArt(theme);
       document.getElementById('headAvatar').innerHTML = avatarSvg(theme, 0, true);
       document.getElementById('mainAvatar').innerHTML = avatarSvg(theme, theme === 'minecraft' ? 3 : 0, true);
+      document.getElementById('taskAvatar').innerHTML = avatarSvg(theme, theme === 'minecraft' ? 3 : 0, true);
+      document.getElementById('teachingAvatar').innerHTML = avatarSvg(theme, 1, true);
       document.getElementById('miniAvatarA').innerHTML = avatarSvg(theme, 1, true);
       document.getElementById('miniAvatarB').innerHTML = avatarSvg(theme, 2, true);
       document.getElementById('avatarRow').innerHTML = [0,1,2,3].map(i => `<div class="avatar-sample">${avatarSvg(theme, i, true)}</div>`).join('');
@@ -1032,9 +1294,117 @@
       }, 850);
     });
 
-    const queryTheme = new URLSearchParams(location.search).get('theme');
+    const query = new URLSearchParams(location.search);
+    if (query.get('embed') === '1') {
+      document.body.classList.add('embed');
+    }
+
+    const workbenchElements = {
+      header: document.querySelector('[data-wb="header"]'),
+      summary: document.querySelector('[data-wb="summary"]'),
+      timeline: document.querySelector('[data-wb="timeline"]'),
+      mainTask: document.querySelector('[data-wb="mainTask"]'),
+      otherTasks: document.querySelector('[data-wb="otherTasks"]'),
+      bottomNav: document.querySelector('[data-wb="bottomNav"]'),
+      taskHeader: document.querySelector('[data-wb="taskHeader"]'),
+      taskTimeline: document.querySelector('[data-wb="taskTimeline"]'),
+      taskActions: document.querySelector('[data-wb="taskActions"]'),
+      taskFields: document.querySelector('[data-wb="taskFields"]'),
+      taskBottomNav: document.querySelector('[data-wb="taskBottomNav"]'),
+      teachingHeader: document.querySelector('[data-wb="teachingHeader"]'),
+      teachingProgress: document.querySelector('[data-wb="teachingProgress"]'),
+      teachingHero: document.querySelector('[data-wb="teachingHero"]'),
+      teachingNote: document.querySelector('[data-wb="teachingNote"]'),
+      teachingControls: document.querySelector('[data-wb="teachingControls"]'),
+    };
+
+    function setPreviewScreen(screen = 'home') {
+      const allowed = new Set(['home', 'task', 'teaching']);
+      const active = allowed.has(screen) ? screen : 'home';
+      document.querySelectorAll('[data-screen]').forEach(item => {
+        item.classList.toggle('active', item.dataset.screen === active);
+      });
+    }
+
+    function selectWorkbenchElement(id) {
+      document.querySelectorAll('.wb-selected').forEach(item => item.classList.remove('wb-selected'));
+      const target = workbenchElements[id];
+      if (target) target.classList.add('wb-selected');
+    }
+
+    function applyWorkbenchSettings(payload) {
+      const settings = payload.settings || {};
+      const style = document.body.style;
+      const numberVar = (name, value) => {
+        if (value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))) {
+          style.setProperty(name, `${Number(value)}px`);
+        }
+      };
+      numberVar('--phone-w', settings.phoneW);
+      numberVar('--phone-h', settings.phoneH);
+      numberVar('--safe-top', settings.safeTop);
+      numberVar('--page-x', settings.pageX);
+      numberVar('--section-gap', settings.sectionGap);
+      numberVar('--card-padding', settings.cardPadding);
+      numberVar('--button-height', settings.buttonHeight);
+      numberVar('--card-radius', settings.cardRadius);
+      numberVar('--nav-height', settings.navHeight);
+      numberVar('--art-x', settings.artX);
+      numberVar('--art-y', settings.artY);
+      if (Number.isFinite(Number(settings.artScale))) {
+        style.setProperty('--art-scale', String(Number(settings.artScale)));
+      }
+      if (Number.isFinite(Number(settings.artOpacity))) {
+        style.setProperty('--art-opacity', String(Number(settings.artOpacity)));
+      }
+      if (Number.isFinite(Number(settings.veilOpacity))) {
+        style.setProperty('--veil-opacity', String(Number(settings.veilOpacity)));
+      }
+      document.body.classList.toggle('wb-grid', Boolean(settings.grid));
+
+      const order = Array.isArray(settings.order) ? settings.order : [
+        'header', 'summary', 'timeline', 'mainTask', 'otherTasks', 'bottomNav',
+      ];
+      const visibility = settings.visibility || {};
+      Object.entries(workbenchElements).forEach(([id, element]) => {
+        if (!element) return;
+        element.style.display = visibility[id] === false ? 'none' : '';
+        const index = order.indexOf(id);
+        element.style.order = index >= 0 ? String(index) : '0';
+      });
+      selectWorkbenchElement(payload.selected || '');
+    }
+
+    window.addEventListener('message', event => {
+      const message = event.data;
+      if (!message || typeof message !== 'object') return;
+      if (message.type === 'layout-settings') {
+        if (message.theme && meta[message.theme]) {
+          setTheme(message.theme, false);
+        }
+        setPreviewScreen(message.screen || 'home');
+        applyWorkbenchSettings(message);
+      } else if (message.type === 'select-element') {
+        selectWorkbenchElement(message.id);
+      }
+    });
+
+    document.addEventListener('click', event => {
+      if (!document.body.classList.contains('embed')) return;
+      const target = event.target.closest('[data-wb]');
+      if (!target) return;
+      const id = target.dataset.wb;
+      selectWorkbenchElement(id);
+      window.parent.postMessage({ type: 'preview-element-selected', id }, '*');
+    });
+
+    const queryTheme = query.get('theme');
     setTheme(meta[queryTheme] ? queryTheme : 'eldenRing');
+    setPreviewScreen(query.get('screen') || 'home');
     updateScreenState('arrive');
+    if (query.get('embed') === '1') {
+      window.parent.postMessage({ type: 'preview-ready' }, '*');
+    }
   </script>
 </body>
 </html>
