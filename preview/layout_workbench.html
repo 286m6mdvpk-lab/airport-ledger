@@ -127,6 +127,81 @@
     .chip.active {
       color: #171208; background: var(--gold); border-color: var(--gold); font-weight: 800;
     }
+    .asset-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    }
+    .asset-card {
+      position: relative; padding: 0; overflow: hidden; cursor: pointer;
+      color: #b9c7d7; background: #0b121b;
+      border: 1px solid var(--line); border-radius: 10px;
+      text-align: left; transition: .16s ease;
+    }
+    .asset-card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+    .asset-card.active {
+      color: #fff; border-color: var(--gold);
+      box-shadow: 0 0 0 1px var(--gold), 0 8px 20px rgba(0,0,0,.25);
+    }
+    .asset-thumb {
+      width: 100%; aspect-ratio: .68; display: block;
+      background: linear-gradient(145deg, #253245, #101720);
+      object-fit: cover;
+    }
+    .asset-grid.cartoons .asset-thumb { aspect-ratio: 1; object-fit: contain; background: #111b27; padding: 5px; }
+    .asset-default {
+      aspect-ratio: .68; display: grid; place-items: center;
+      color: #d9c58d; background:
+        radial-gradient(circle at 70% 25%, rgba(226,189,100,.26), transparent 42%),
+        linear-gradient(145deg, #26364a, #101722);
+      font-size: 22px;
+    }
+    .asset-grid.cartoons .asset-default { aspect-ratio: 1; font-size: 19px; }
+    .asset-name {
+      display: block; padding: 7px 8px 8px;
+      font-size: 9px; font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .upload-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px;
+    }
+    .upload-btn {
+      position: relative; overflow: hidden;
+      min-height: 34px; display: grid; place-items: center;
+      color: #aebdce; background: rgba(255,255,255,.028);
+      border: 1px dashed var(--line-strong); border-radius: 9px;
+      cursor: pointer; font-size: 9px; font-weight: 750;
+    }
+    .upload-btn:hover { color: #fff; border-color: #b99348; }
+    .upload-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .selected-asset {
+      margin-top: 8px; padding: 8px 9px; border-radius: 8px;
+      color: #899bb0; background: rgba(255,255,255,.025);
+      border: 1px solid rgba(255,255,255,.055);
+      font-size: 9px; line-height: 1.5;
+    }
+    .selected-asset b { color: #e4cb8d; }
+    .asset-subtitle {
+      margin: 14px 0 8px; color: #d5e1ee; font-size: 10px; font-weight: 800;
+    }
+    .asset-subtitle span { margin-left: 5px; color: #718398; font-size: 8px; font-weight: 600; }
+    .sound-pack-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .sound-pack {
+      min-height: 42px; padding: 8px; border-radius: 9px;
+      color: #aebdce; background: rgba(255,255,255,.025);
+      border: 1px solid var(--line); cursor: pointer; font-size: 9px; font-weight: 750;
+    }
+    .sound-pack.active {
+      color: #181207; background: var(--gold); border-color: var(--gold);
+    }
+    .sound-bank {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px;
+    }
+    .sound-bank button {
+      min-height: 31px; padding: 5px 7px; text-align: left;
+      color: #aebdce; background: rgba(255,255,255,.025);
+      border: 1px solid var(--line); border-radius: 7px;
+      cursor: pointer; font-size: 8px;
+    }
+    .sound-bank button:hover { color: #fff; border-color: #b99348; }
+    .sound-bank button.playing { color: #181207; background: var(--gold); border-color: var(--gold); }
 
     .control { margin: 13px 0 0; }
     .control:first-child { margin-top: 0; }
@@ -323,6 +398,49 @@
       </section>
 
       <section class="section">
+        <h2 class="section-title">音效包 <span>三屏同步</span></h2>
+        <div class="sound-pack-row" id="soundPackSelector">
+          <button class="sound-pack active" data-sound-pack="theme">主题原创合成音</button>
+          <button class="sound-pack" data-sound-pack="overwatch">守望高光提取音</button>
+        </div>
+        <div class="selected-asset" id="selectedSoundPack">当前：<b>主题原创合成音</b></div>
+        <div class="sound-bank" id="overwatchSoundBank"></div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">背景图片 <span>风格素材 + 本地高光</span></h2>
+        <div class="asset-grid" id="backgroundGallery"></div>
+        <div class="asset-subtitle">本地游戏高光背景 <span>8 张 4K 抽帧</span></div>
+        <div class="asset-grid" id="owBackgroundGallery"></div>
+        <div class="selected-asset" id="selectedBackground">当前：<b>主题默认背景</b></div>
+        <div class="upload-row">
+          <label class="upload-btn">上传我的背景<input type="file" id="backgroundUpload" accept="image/*"></label>
+          <button class="upload-btn" id="clearBackground">恢复主题默认</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">小卡通图片 <span>风格角色 + 本地肖像</span></h2>
+        <div class="asset-grid cartoons" id="cartoonGallery"></div>
+        <div class="asset-subtitle">本地游戏角色肖像 <span>8 张高光裁切</span></div>
+        <div class="asset-grid cartoons" id="owCartoonGallery"></div>
+        <div class="selected-asset" id="selectedCartoon">当前：<b>不使用小卡通</b></div>
+        <div class="upload-row">
+          <label class="upload-btn">上传我的卡通<input type="file" id="cartoonUpload" accept="image/*"></label>
+          <button class="upload-btn" id="clearCartoon">移除小卡通</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">卡通摆放 <span>位置与层级</span></h2>
+        <div id="cartoonControls"></div>
+        <div class="chip-row" id="cartoonLayers">
+          <button class="chip active" data-cartoon-layer="back">放在内容后方</button>
+          <button class="chip" data-cartoon-layer="front">放在内容前方</button>
+        </div>
+      </section>
+
+      <section class="section">
         <h2 class="section-title">画布 <span>构图尺寸</span></h2>
         <div class="chip-row" id="canvasPresets"></div>
       </section>
@@ -422,6 +540,7 @@
   </div>
   <div class="toast" id="toast"></div>
 
+  <script src="asset_library/manifest.js"></script>
   <script>
     const STORAGE_KEY = 'airport-ledger-layout-workbench-v2';
     const frame = document.getElementById('previewFrame');
@@ -433,6 +552,33 @@
       eldenRing: { label: '艾尔登法环', color: '#d8b65e' },
       minecraft: { label: 'Minecraft', color: '#65b83e' }
     };
+    const ASSET_LIBRARY = window.PREVIEW_ASSET_LIBRARY || { backgrounds: {}, cartoons: {} };
+    const CARTOON_PARAMS = [
+      { key: 'cartoonSize', label: '卡通大小', min: 42, max: 220, step: 1, unit: 'px' },
+      { key: 'cartoonX', label: '卡通横向位置', min: -220, max: 260, step: 1, unit: 'px' },
+      { key: 'cartoonY', label: '卡通纵向位置', min: -360, max: 520, step: 1, unit: 'px' },
+      { key: 'cartoonOpacity', label: '卡通不透明度', min: 0.15, max: 1, step: 0.01, unit: '' },
+      { key: 'cartoonRotate', label: '卡通旋转', min: -30, max: 30, step: 1, unit: '°' }
+    ];
+    function makeAssetSettings() {
+      return {
+        backgroundId: '',
+        backgroundLabel: '主题默认背景',
+        backgroundPath: '',
+        backgroundData: '',
+        cartoonId: '',
+        cartoonLabel: '不使用小卡通',
+        cartoonPath: '',
+        cartoonData: '',
+        backgroundOpacity: 1,
+        cartoonSize: 96,
+        cartoonX: 145,
+        cartoonY: 125,
+        cartoonOpacity: 1,
+        cartoonRotate: 0,
+        cartoonForeground: false
+      };
+    }
     const SCREENS = {
       home: {
         label: '主页面',
@@ -518,6 +664,7 @@
     }
     const DEFAULTS = {
       theme: 'eldenRing',
+      soundPack: 'theme',
       screen: 'home',
       phoneW: 426,
       phoneH: 866,
@@ -532,6 +679,7 @@
         task: 'taskActions',
         teaching: 'teachingHero'
       },
+      assets: Object.fromEntries(Object.keys(THEMES).map(theme => [theme, makeAssetSettings()])),
       notes: {},
       overall: ''
     };
@@ -584,6 +732,16 @@
           ...clone(DEFAULTS.screenSelected),
           ...(stored.screenSelected || {})
         };
+        restored.assets = {
+          ...clone(DEFAULTS.assets),
+          ...(stored.assets || {})
+        };
+        Object.keys(THEMES).forEach(theme => {
+          restored.assets[theme] = {
+            ...makeAssetSettings(),
+            ...(restored.assets[theme] || {})
+          };
+        });
         Object.keys(SCREENS).forEach(screen => {
           const base = makeScreenLayout(screen);
           const storedOrder = Array.isArray(restored.layouts[screen]?.order)
@@ -610,12 +768,58 @@
     }
 
     let state = loadState();
-    const initialScreen = new URLSearchParams(location.search).get('screen');
+    const initialParams = new URLSearchParams(location.search);
+    const initialScreen = initialParams.get('screen');
     if (initialScreen && SCREENS[initialScreen]) {
       state.screen = initialScreen;
     }
+    const initialTheme = initialParams.get('theme');
+    if (initialTheme && THEMES[initialTheme]) {
+      state.theme = initialTheme;
+      state.assets[state.theme] = {
+        ...makeAssetSettings(),
+        ...(state.assets[state.theme] || {})
+      };
+    }
+    const initialBackground = initialParams.get('background');
+    if (initialBackground) {
+      const candidates = [
+        ...(ASSET_LIBRARY.backgrounds?.[state.theme] || []),
+        ...(ASSET_LIBRARY.overwatch?.backgrounds || [])
+      ];
+      const picked = candidates.find(item => item.id === initialBackground);
+      if (picked) {
+        currentAssets().backgroundId = picked.id;
+        currentAssets().backgroundLabel = picked.label;
+        currentAssets().backgroundPath = picked.path;
+        currentAssets().backgroundData = '';
+      }
+    }
+    const initialCartoon = initialParams.get('cartoon');
+    if (initialCartoon) {
+      const candidates = [
+        ...(ASSET_LIBRARY.cartoons?.[state.theme] || []),
+        ...(ASSET_LIBRARY.overwatch?.cartoons || [])
+      ];
+      const picked = candidates.find(item => item.id === initialCartoon);
+      if (picked) {
+        currentAssets().cartoonId = picked.id;
+        currentAssets().cartoonLabel = picked.label;
+        currentAssets().cartoonPath = picked.path;
+        currentAssets().cartoonData = '';
+      }
+    }
+    if (initialParams.get('soundPack') === 'overwatch') {
+      state.soundPack = 'overwatch';
+    }
+    if (initialParams.get('cartoonLayer') === 'front' && currentAssets().cartoonPath) {
+      currentAssets().cartoonForeground = true;
+    }
     function currentLayout() {
       return state.layouts[state.screen];
+    }
+    function currentAssets() {
+      return state.assets[state.theme];
     }
     function currentSelected() {
       return state.screenSelected[state.screen] || SCREENS[state.screen].modules[0].id;
@@ -626,7 +830,20 @@
     let decision = state.notes[currentSelected()]?.decision || '未标记';
 
     function persist() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {
+        const compact = clone(state);
+        Object.values(compact.assets || {}).forEach(asset => {
+          asset.backgroundData = '';
+          asset.cartoonData = '';
+        });
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+        } catch (_) {
+          // The workbench remains usable in memory if browser storage is full.
+        }
+      }
     }
 
     function showToast(message) {
@@ -639,6 +856,7 @@
 
     function settingsPayload() {
       const layout = currentLayout();
+      const assets = currentAssets();
       const settings = {
         phoneW: state.phoneW,
         phoneH: state.phoneH,
@@ -654,8 +872,20 @@
         artOpacity: layout.artOpacity,
         veilOpacity: layout.veilOpacity,
         grid: state.grid,
+        soundPack: state.soundPack,
         visibility: layout.visibility,
-        order: layout.order
+        order: layout.order,
+        backgroundAsset: assets.backgroundPath,
+        backgroundData: assets.backgroundData,
+        backgroundOpacity: assets.backgroundOpacity,
+        cartoonAsset: assets.cartoonPath,
+        cartoonData: assets.cartoonData,
+        cartoonSize: assets.cartoonSize,
+        cartoonX: assets.cartoonX,
+        cartoonY: assets.cartoonY,
+        cartoonOpacity: assets.cartoonOpacity,
+        cartoonRotate: assets.cartoonRotate,
+        cartoonForeground: assets.cartoonForeground
       };
       if (layout.overrideRadius) settings.cardRadius = layout.cardRadius;
       return settings;
@@ -709,10 +939,280 @@
           state.theme = button.dataset.themePick;
           persist();
           renderThemes();
+          renderAssetGalleries();
+          renderCartoonControls();
           sendSettings();
         });
       });
     }
+
+    let previewAudio = null;
+    const OVERWATCH_AUDIO_LABELS = {
+      new_task: '新建任务',
+      notify: '记录通知',
+      arrive: '到场确认',
+      leave: '撤岗',
+      edit_time: '调整时间',
+      copy_sentence: '复制短句',
+      scan_start: '开始识别',
+      scan_ok: '识别成功',
+      scan_fail: '识别降级',
+      shutter: '拍照快门',
+      battery_ok: '锂电池确认',
+      wechat_sent: '发微信群',
+      pdf_done: 'PDF 完成',
+      warn_reset_delete: '重置/删除',
+      teach_next: '教学下一步',
+      teach_prev: '教学上一步',
+      theme_switch: '主题切换',
+    };
+
+    function renderSoundPack() {
+      document.querySelectorAll('[data-sound-pack]').forEach(button => {
+        button.classList.toggle('active', button.dataset.soundPack === state.soundPack);
+      });
+      document.getElementById('selectedSoundPack').innerHTML =
+        `当前：<b>${state.soundPack === 'overwatch' ? '守望先锋本地高光提取音' : '主题原创合成音'}</b>`;
+      const audio = ASSET_LIBRARY.overwatch?.audio || [];
+      const host = document.getElementById('overwatchSoundBank');
+      host.innerHTML = audio.map(item => `
+        <button data-ow-sound="${item.effect}">
+          ▶ ${OVERWATCH_AUDIO_LABELS[item.effect] || item.effect}
+        </button>
+      `).join('');
+      host.querySelectorAll('[data-ow-sound]').forEach(button => {
+        button.addEventListener('click', () => playWorkbenchSound(button.dataset.owSound));
+      });
+    }
+
+    function playWorkbenchSound(effect) {
+      if (previewAudio) {
+        previewAudio.pause();
+        previewAudio.currentTime = 0;
+      }
+      previewAudio = new Audio(`asset_library/overwatch/audio/${effect}.wav`);
+      previewAudio.volume = 0.82;
+      const button = document.querySelector(`[data-ow-sound="${effect}"]`);
+      if (button) button.classList.add('playing');
+      setTimeout(() => {
+        if (button) button.classList.remove('playing');
+      }, 600);
+      previewAudio.play().catch(() => showToast('请再次点击试听按钮'));
+    }
+
+    document.querySelectorAll('[data-sound-pack]').forEach(button => {
+      button.addEventListener('click', () => {
+        state.soundPack = button.dataset.soundPack;
+        persist();
+        renderSoundPack();
+        sendSettings();
+        if (state.soundPack === 'overwatch') playWorkbenchSound('theme_switch');
+      });
+    });
+
+    function themeAssetGrid(kind) {
+      const root = ASSET_LIBRARY[kind] || {};
+      return root[state.theme] || [];
+    }
+
+    function assetCardHtml(item, kind, isActive) {
+      return `
+        <button class="asset-card ${isActive ? 'active' : ''}"
+          data-asset-kind="${kind}" data-asset-id="${item.id}"
+          data-asset-label="${item.label}" data-asset-path="${item.path}">
+          <img class="asset-thumb" src="${item.path}" alt="${item.label}">
+          <span class="asset-name">${item.label}</span>
+        </button>
+      `;
+    }
+
+    function renderAssetGalleries() {
+      const assets = currentAssets();
+      const backgroundHost = document.getElementById('backgroundGallery');
+      backgroundHost.innerHTML = `
+        <button class="asset-card ${!assets.backgroundId ? 'active' : ''}" data-asset-default="background">
+          <span class="asset-default">✦</span><span class="asset-name">主题默认背景</span>
+        </button>
+      ` + themeAssetGrid('backgrounds').map(item =>
+        assetCardHtml(item, 'backgrounds', assets.backgroundId === item.id)
+      ).join('');
+      bindAssetCards(backgroundHost);
+
+      const owBackgrounds = ASSET_LIBRARY.overwatch?.backgrounds || [];
+      const owBackgroundHost = document.getElementById('owBackgroundGallery');
+      owBackgroundHost.innerHTML = owBackgrounds.map(item =>
+        assetCardHtml(item, 'backgrounds', assets.backgroundId === item.id)
+      ).join('');
+      bindAssetCards(owBackgroundHost);
+
+      const cartoonHost = document.getElementById('cartoonGallery');
+      cartoonHost.innerHTML = `
+        <button class="asset-card ${!assets.cartoonId ? 'active' : ''}" data-asset-default="cartoon">
+          <span class="asset-default">∅</span><span class="asset-name">不使用小卡通</span>
+        </button>
+      ` + themeAssetGrid('cartoons').map(item =>
+        assetCardHtml(item, 'cartoons', assets.cartoonId === item.id)
+      ).join('');
+      bindAssetCards(cartoonHost);
+
+      const owCartoons = ASSET_LIBRARY.overwatch?.cartoons || [];
+      const owCartoonHost = document.getElementById('owCartoonGallery');
+      owCartoonHost.innerHTML = owCartoons.map(item =>
+        assetCardHtml(item, 'cartoons', assets.cartoonId === item.id)
+      ).join('');
+      bindAssetCards(owCartoonHost);
+
+      document.getElementById('selectedBackground').innerHTML =
+        `当前：<b>${escapeHtml(assets.backgroundLabel || '主题默认背景')}</b>`;
+      document.getElementById('selectedCartoon').innerHTML =
+        `当前：<b>${escapeHtml(assets.cartoonLabel || '不使用小卡通')}</b>`;
+    }
+
+    function bindAssetCards(host) {
+      host.querySelectorAll('[data-asset-kind]').forEach(card => {
+        card.addEventListener('click', () => {
+          const assets = currentAssets();
+          const kind = card.dataset.assetKind;
+          if (kind === 'backgrounds') {
+            assets.backgroundId = card.dataset.assetId;
+            assets.backgroundLabel = card.dataset.assetLabel;
+            assets.backgroundPath = card.dataset.assetPath;
+            assets.backgroundData = '';
+          } else {
+            assets.cartoonId = card.dataset.assetId;
+            assets.cartoonLabel = card.dataset.assetLabel;
+            assets.cartoonPath = card.dataset.assetPath;
+            assets.cartoonData = '';
+          }
+          persist();
+          renderAssetGalleries();
+          sendSettings();
+        });
+      });
+      host.querySelectorAll('[data-asset-default]').forEach(card => {
+        card.addEventListener('click', () => {
+          const assets = currentAssets();
+          if (card.dataset.assetDefault === 'background') {
+            assets.backgroundId = '';
+            assets.backgroundLabel = '主题默认背景';
+            assets.backgroundPath = '';
+            assets.backgroundData = '';
+          } else {
+            assets.cartoonId = '';
+            assets.cartoonLabel = '不使用小卡通';
+            assets.cartoonPath = '';
+            assets.cartoonData = '';
+          }
+          persist();
+          renderAssetGalleries();
+          sendSettings();
+        });
+      });
+    }
+
+    function readUploadedImage(file, target, label) {
+      if (!file) return;
+      if (file.size > 12 * 1024 * 1024) {
+        showToast('图片超过 12MB，请先压缩');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const assets = currentAssets();
+        const id = `upload-${Date.now()}`;
+        if (target === 'background') {
+          assets.backgroundId = id;
+          assets.backgroundLabel = `我的背景 · ${file.name}`;
+          assets.backgroundPath = '';
+          assets.backgroundData = String(reader.result || '');
+        } else {
+          assets.cartoonId = id;
+          assets.cartoonLabel = `我的卡通 · ${file.name}`;
+          assets.cartoonPath = '';
+          assets.cartoonData = String(reader.result || '');
+        }
+        persist();
+        renderAssetGalleries();
+        sendSettings();
+        showToast(label);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('backgroundUpload').addEventListener('change', event => {
+      readUploadedImage(event.target.files?.[0], 'background', '自定义背景已加载');
+      event.target.value = '';
+    });
+    document.getElementById('cartoonUpload').addEventListener('change', event => {
+      readUploadedImage(event.target.files?.[0], 'cartoon', '自定义卡通已加载');
+      event.target.value = '';
+    });
+    document.getElementById('clearBackground').addEventListener('click', () => {
+      const assets = currentAssets();
+      assets.backgroundId = '';
+      assets.backgroundLabel = '主题默认背景';
+      assets.backgroundPath = '';
+      assets.backgroundData = '';
+      persist();
+      renderAssetGalleries();
+      sendSettings();
+    });
+    document.getElementById('clearCartoon').addEventListener('click', () => {
+      const assets = currentAssets();
+      assets.cartoonId = '';
+      assets.cartoonLabel = '不使用小卡通';
+      assets.cartoonPath = '';
+      assets.cartoonData = '';
+      persist();
+      renderAssetGalleries();
+      sendSettings();
+    });
+
+    function renderCartoonRangeControl(param) {
+      const value = currentAssets()[param.key];
+      const percent = ((value - param.min) / (param.max - param.min)) * 100;
+      return `
+        <div class="control">
+          <div class="control-head">
+            <span>${param.label}</span>
+            <output data-cartoon-output="${param.key}">${valueDisplay(param, value)}</output>
+          </div>
+          <input type="range" data-cartoon-param="${param.key}"
+            min="${param.min}" max="${param.max}" step="${param.step}"
+            value="${value}" style="--fill:${percent}%">
+        </div>
+      `;
+    }
+
+    function renderCartoonControls() {
+      const host = document.getElementById('cartoonControls');
+      host.innerHTML = CARTOON_PARAMS.map(renderCartoonRangeControl).join('');
+      host.querySelectorAll('[data-cartoon-param]').forEach(input => {
+        input.addEventListener('input', () => {
+          const param = CARTOON_PARAMS.find(item => item.key === input.dataset.cartoonParam);
+          const value = Number(input.value);
+          currentAssets()[param.key] = value;
+          const percent = ((value - param.min) / (param.max - param.min)) * 100;
+          input.style.setProperty('--fill', `${percent}%`);
+          host.querySelector(`[data-cartoon-output="${param.key}"]`).textContent = valueDisplay(param, value);
+          persist();
+          sendSettings();
+        });
+      });
+      document.querySelectorAll('[data-cartoon-layer]').forEach(button => {
+        const foreground = button.dataset.cartoonLayer === 'front';
+        button.classList.toggle('active', foreground === Boolean(currentAssets().cartoonForeground));
+      });
+    }
+
+    document.querySelectorAll('[data-cartoon-layer]').forEach(button => {
+      button.addEventListener('click', () => {
+        currentAssets().cartoonForeground = button.dataset.cartoonLayer === 'front';
+        persist();
+        renderCartoonControls();
+        sendSettings();
+      });
+    });
 
     function renderCanvasPresets() {
       const host = document.getElementById('canvasPresets');
@@ -852,6 +1352,9 @@
 
     function renderAllControls() {
       renderScreenTabs();
+      renderSoundPack();
+      renderAssetGalleries();
+      renderCartoonControls();
       renderCanvasPresets();
       renderLayoutPresets();
       renderParameterControls();
@@ -977,6 +1480,9 @@
       lines.push('# 现场安检台账排版工作台反馈');
       lines.push('');
       lines.push(`- 当前主题：${THEMES[state.theme].label}`);
+      lines.push(`- 当前音效包：${state.soundPack === 'overwatch' ? '守望先锋本地高光提取音' : '主题原创合成音'}`);
+      lines.push(`- 当前背景：${currentAssets().backgroundLabel || '主题默认背景'}`);
+      lines.push(`- 当前小卡通：${currentAssets().cartoonLabel || '不使用小卡通'}`);
       lines.push(`- 当前正在查看：${SCREENS[state.screen].label}`);
       lines.push(`- 画布：${state.phoneW} × ${state.phoneH}`);
       lines.push('');

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="云朵大耳"><defs><filter id="shadow" x="-30%" y="-30%" width="170%" height="180%"><feDropShadow dx="0" dy="9" stdDeviation="7" flood-color="#160d12" flood-opacity=".28"/></filter></defs>
+    <rect x="10" y="10" width="236" height="236" rx="58" fill="#ecfaff" stroke="#76c6e1" stroke-width="10" filter="url(#shadow)"/><g transform="translate(128 142) scale(1.18)" filter="url(#shadow)">
+    <ellipse cx="-67" cy="-8" rx="18" ry="58" fill="#98daf2"/><ellipse cx="67" cy="-8" rx="18" ry="58" fill="#98daf2"/><circle cx="0" cy="15" r="72" fill="#d9f4ff" stroke="#5a444c" stroke-width="7"/>
+    <ellipse cx="-24" cy="4" rx="8" ry="13" fill="#3b3037"/><ellipse cx="24" cy="4" rx="8" ry="13" fill="#3b3037"/>
+    <ellipse cx="0" cy="29" rx="14" ry="9" fill="#ffc75a"/><path d="M-22 48Q0 62 22 48" fill="none" stroke="#5a444c" stroke-width="5" stroke-linecap="round"/>
+  </g></svg>

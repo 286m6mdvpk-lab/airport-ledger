@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 1688" role="img" aria-label="矿洞晶光">
+  <defs>
+    <linearGradient id="mcsky" x2="0" y2="1"><stop stop-color="#66b9eb"/><stop offset=".68" stop-color="#e4f7ff"/></linearGradient>
+    <pattern id="dirt" width="42" height="36" patternUnits="userSpaceOnUse"><rect width="42" height="36" fill="#855624"/><rect width="17" height="8" fill="#a36e32" opacity=".72"/><rect x="25" y="15" width="12" height="8" fill="#5d3a1c" opacity=".75"/><rect x="6" y="27" width="21" height="7" fill="#704722" opacity=".76"/></pattern>
+    <pattern id="obsidian" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="#151120"/><rect width="17" height="11" fill="#2b2340"/><rect x="24" y="19" width="13" height="13" fill="#231b35"/></pattern>
+  </defs><rect width="780" height="1688" fill="#17171b"/>
+  <g fill="url(#obsidian)"><path d="M0 0H780V190H655V330H540V150H190V300H0Z"/><path d="M0 1688H780V1420H620V1290H480V1430H260V1330H0Z"/><rect x="0" y="180" width="105" height="500"/><rect x="670" y="210" width="110" height="560"/></g>
+  <ellipse cx="390" cy="810" rx="250" ry="320" fill="#3f65c5" opacity=".15"/>
+  <g transform="translate(390 835) rotate(12)"><rect x="-130" y="-92" width="260" height="184" fill="#42d9ea" stroke="#133b4b" stroke-width="18"/><path d="M-130-92L-70-150H190L130-92ZM130 92L190 30V-150M-130-92V82L-70 145M0-92V92M-130 0H130" fill="none" stroke="#b9f7ff" stroke-width="14"/></g>
+  <g fill="#ff8f36"><rect x="0" y="1480" width="780" height="208"/><rect x="70" y="1390" width="90" height="90"/><rect x="620" y="1350" width="120" height="130"/></g>
+  <g fill="#66d8ff" opacity=".58"><rect x="94" y="480" width="10" height="10"/><rect x="647" y="560" width="14" height="14"/><rect x="565" y="340" width="7" height="7"/></g>
+</svg>

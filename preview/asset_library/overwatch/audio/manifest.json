@@ -1,0 +1,159 @@
+{
+  "label": "守望先锋本地高光音效",
+  "description": "来自当前电脑已导出的 4K 高光视频；未读取或解密游戏加密数据包。",
+  "effects": {
+    "new_task": {
+      "label": "new task",
+      "description": "开场蓄势与重击",
+      "path": "asset_library/overwatch/audio/new_task.wav",
+      "source": "video-3.wav",
+      "sourceStart": 0.55,
+      "duration": 1.65,
+      "rmsDb": -14.3
+    },
+    "notify": {
+      "label": "notify",
+      "description": "紫焰技能触发",
+      "path": "asset_library/overwatch/audio/notify.wav",
+      "source": "video-1.wav",
+      "sourceStart": 4.82,
+      "duration": 0.62,
+      "rmsDb": -13.7
+    },
+    "arrive": {
+      "label": "arrive",
+      "description": "重装落地冲击",
+      "path": "asset_library/overwatch/audio/arrive.wav",
+      "source": "video-3.wav",
+      "sourceStart": 7.82,
+      "duration": 0.72,
+      "rmsDb": -12.9
+    },
+    "leave": {
+      "label": "leave",
+      "description": "战斗收束",
+      "path": "asset_library/overwatch/audio/leave.wav",
+      "source": "video-4.wav",
+      "sourceStart": 10.4,
+      "duration": 0.92,
+      "rmsDb": -12.0
+    },
+    "edit_time": {
+      "label": "edit time",
+      "description": "短促机械点击",
+      "path": "asset_library/overwatch/audio/edit_time.wav",
+      "source": "video-2.wav",
+      "sourceStart": 5.42,
+      "duration": 0.42,
+      "rmsDb": -12.2
+    },
+    "copy_sentence": {
+      "label": "copy sentence",
+      "description": "清脆确认反馈",
+      "path": "asset_library/overwatch/audio/copy_sentence.wav",
+      "source": "video-1.wav",
+      "sourceStart": 8.8,
+      "duration": 0.55,
+      "rmsDb": -15.3
+    },
+    "scan_start": {
+      "label": "scan start",
+      "description": "能力启动蓄力",
+      "path": "asset_library/overwatch/audio/scan_start.wav",
+      "source": "video-2.wav",
+      "sourceStart": 7.56,
+      "duration": 0.88,
+      "rmsDb": -16.2
+    },
+    "scan_ok": {
+      "label": "scan ok",
+      "description": "清晰技能完成",
+      "path": "asset_library/overwatch/audio/scan_ok.wav",
+      "source": "video-2.wav",
+      "sourceStart": 13.91,
+      "duration": 0.72,
+      "rmsDb": -15.9
+    },
+    "scan_fail": {
+      "label": "scan fail",
+      "description": "低沉失败冲击",
+      "path": "asset_library/overwatch/audio/scan_fail.wav",
+      "source": "video-1.wav",
+      "sourceStart": 6.0,
+      "duration": 0.68,
+      "rmsDb": -13.0
+    },
+    "shutter": {
+      "label": "shutter",
+      "description": "尖锐瞬时撞击",
+      "path": "asset_library/overwatch/audio/shutter.wav",
+      "source": "video-3.wav",
+      "sourceStart": 8.2,
+      "duration": 0.34,
+      "rmsDb": -11.1
+    },
+    "battery_ok": {
+      "label": "battery ok",
+      "description": "能量充能反馈",
+      "path": "asset_library/overwatch/audio/battery_ok.wav",
+      "source": "video-4.wav",
+      "sourceStart": 9.39,
+      "duration": 0.62,
+      "rmsDb": -13.3
+    },
+    "wechat_sent": {
+      "label": "wechat sent",
+      "description": "清晰命中确认",
+      "path": "asset_library/overwatch/audio/wechat_sent.wav",
+      "source": "video-2.wav",
+      "sourceStart": 11.42,
+      "duration": 0.64,
+      "rmsDb": -17.5
+    },
+    "pdf_done": {
+      "label": "pdf done",
+      "description": "连续终结高光",
+      "path": "asset_library/overwatch/audio/pdf_done.wav",
+      "source": "video-4.wav",
+      "sourceStart": 8.86,
+      "duration": 2.25,
+      "rmsDb": -13.6
+    },
+    "warn_reset_delete": {
+      "label": "warn reset delete",
+      "description": "重型冲撞警告",
+      "path": "asset_library/overwatch/audio/warn_reset_delete.wav",
+      "source": "video-3.wav",
+      "sourceStart": 1.16,
+      "duration": 1.05,
+      "rmsDb": -13.6
+    },
+    "teach_next": {
+      "label": "teach next",
+      "description": "轻快前进反馈",
+      "path": "asset_library/overwatch/audio/teach_next.wav",
+      "source": "video-1.wav",
+      "sourceStart": 11.92,
+      "duration": 0.43,
+      "rmsDb": -13.1
+    },
+    "teach_prev": {
+      "label": "teach prev",
+      "description": "较短后退反馈",
+      "path": "asset_library/overwatch/audio/teach_prev.wav",
+      "source": "video-2.wav",
+      "sourceStart": 10.02,
+      "duration": 0.43,
+      "rmsDb": -14.1
+    },
+    "theme_switch": {
+      "label": "theme switch",
+      "description": "英雄登场转场",
+      "path": "asset_library/overwatch/audio/theme_switch.wav",
+      "source": "video-4.wav",
+      "sourceStart": 3.02,
+      "duration": 1.22,
+      "rmsDb": -15.0
+    }
+  }
+}

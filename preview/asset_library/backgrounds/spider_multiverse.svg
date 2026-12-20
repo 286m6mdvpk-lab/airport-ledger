@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 1688" role="img" aria-label="纵横宇宙分镜">
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="2.8" fill="#11151c" opacity=".22"/></pattern>
+    <pattern id="dotsPink" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.5" fill="#eb2f64" opacity=".28"/></pattern>
+    <filter id="pop"><feDropShadow dx="8" dy="8" stdDeviation="0" flood-color="#090b0f"/></filter>
+  </defs><rect width="780" height="1688" fill="#f6f0e7"/>
+  <path d="M360 0H780V940Z" fill="#51c5eb" opacity=".30"/><path d="M0 0H290L0 500Z" fill="#eb2f64" opacity=".25"/>
+  <path d="M520 50H710L610 330H400Z" fill="url(#dots)"/><path d="M0 650L780 320V760L0 1130Z" fill="#ffcc35" opacity=".23"/>
+  <path d="M0 880L320 720L430 1688H0Z" fill="url(#dotsPink)"/>
+  <g stroke="#11151c" stroke-width="5" opacity=".3"><path d="M35 1688L170 0M35 1688L430 90M35 1688L680 380M35 1688L755 860"/></g>
+  <g transform="translate(615,360) scale(1.35)">
+    <path d="M0-82Q-76-62-65 21Q-48 75 0 88Q48 75 65 21Q76-62 0-82Z" fill="#1768d5" stroke="#090b0f" stroke-width="8"/>
+    <path d="M-53-10Q0-35 53-10Q43 49 0 64Q-43 49-53-10Z" fill="#eb2f64" stroke="#090b0f" stroke-width="7"/>
+    <path d="M-9 1Q-26-18-46-1Q-33 19-10 12ZM9 1Q26-18 46-1Q33 19 10 12Z" fill="#fff" stroke="#090b0f" stroke-width="5"/>
+  </g>
+  <g transform="translate(460,560) scale(0.88)">
+    <path d="M0-82Q-76-62-65 21Q-48 75 0 88Q48 75 65 21Q76-62 0-82Z" fill="#ffffff" stroke="#090b0f" stroke-width="8"/>
+    <path d="M-53-10Q0-35 53-10Q43 49 0 64Q-43 49-53-10Z" fill="#eb2f64" stroke="#090b0f" stroke-width="7"/>
+    <path d="M-9 1Q-26-18-46-1Q-33 19-10 12ZM9 1Q26-18 46-1Q33 19 10 12Z" fill="#fff" stroke="#090b0f" stroke-width="5"/>
+  </g>
+  <g transform="translate(85 245) rotate(-7)" filter="url(#pop)"><path d="M0 0H230L250 70H194L162 116L143 70H0Z" fill="#fffdf4" stroke="#11151c" stroke-width="11"/><text x="26" y="57" font-family="Impact,sans-serif" font-size="52" fill="#eb2f64">THWIP!</text></g>
+</svg>

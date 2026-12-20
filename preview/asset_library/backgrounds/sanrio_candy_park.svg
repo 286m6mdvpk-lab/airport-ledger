@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 1688" role="img" aria-label="糖果乐园">
+  <defs>
+    <linearGradient id="pastel" x2="0" y2="1"><stop stop-color="#fff8df"/><stop offset=".55" stop-color="#f6f3ff"/><stop offset="1" stop-color="#dff5ff"/></linearGradient>
+    <linearGradient id="candy" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8ed9ef"/><stop offset="1" stop-color="#f29abd"/></linearGradient>
+    <pattern id="stripe" width="58" height="58" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><rect width="22" height="58" fill="#8ed9ef" opacity=".2"/><rect x="36" width="12" height="58" fill="#ee6fa1" opacity=".15"/></pattern>
+    <filter id="shadow"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#9c7187" flood-opacity=".2"/></filter>
+  </defs><rect width="780" height="1688" fill="url(#pastel)"/>
+  <g transform="translate(150 220) scale(1.05)" fill="#fff" opacity=".92"><ellipse cx="-52" cy="12" rx="58" ry="30"/><ellipse cx="0" cy="-7" rx="70" ry="48"/><ellipse cx="62" cy="13" rx="58" ry="30"/><rect x="-104" y="9" width="212" height="38" rx="19"/></g><g transform="translate(650 340) scale(0.88)" fill="#fff" opacity=".92"><ellipse cx="-52" cy="12" rx="58" ry="30"/><ellipse cx="0" cy="-7" rx="70" ry="48"/><ellipse cx="62" cy="13" rx="58" ry="30"/><rect x="-104" y="9" width="212" height="38" rx="19"/></g>
+  <path d="M0 1260Q390 1130 780 1300V1688H0Z" fill="url(#stripe)"/>
+  <g transform="translate(390 900)" filter="url(#shadow)">
+    <path d="M-230 260V-30Q-230-180-120-230V260ZM230 260V-30Q230-180 120-230V260Z" fill="#fff9fd" stroke="#f1a6c6" stroke-width="12"/>
+    <path d="M-250-40Q0-210 250-40" fill="none" stroke="#f1a6c6" stroke-width="16"/>
+    <circle cx="0" cy="-125" r="82" fill="#fff" stroke="#f1a6c6" stroke-width="12"/><path d="M0-40V260" stroke="#f1a6c6" stroke-width="12"/>
+  </g>
+  <g transform="translate(135 1220) scale(1.18)" filter="url(#shadow)">
+    <path d="M-44-38L-31-88L-12-55M44-38L31-88L12-55" fill="#fffdfc" stroke="#5a444c" stroke-width="5"/><circle cx="0" cy="15" r="72" fill="#fffdfc" stroke="#5a444c" stroke-width="7"/>
+    <ellipse cx="-24" cy="4" rx="8" ry="13" fill="#3b3037"/><ellipse cx="24" cy="4" rx="8" ry="13" fill="#3b3037"/>
+    <ellipse cx="0" cy="29" rx="14" ry="9" fill="#ffc75a"/><path d="M-22 48Q0 62 22 48" fill="none" stroke="#5a444c" stroke-width="5" stroke-linecap="round"/><g transform="translate(60 -48) rotate(8)"><path d="M0 0C-42-42-72-8 0 13ZM0 0C42-42 72-8 0 13Z" fill="#ed5b94"/><circle r="10" fill="#ed5b94"/></g>
+  </g><g transform="translate(650 1190) scale(1.05)" filter="url(#shadow)">
+    <path d="M-58-38L-32-112L-15-72L0-94L15-72L32-112L58-38Z" fill="#28222f"/><circle cx="0" cy="15" r="72" fill="#28222f" stroke="#5a444c" stroke-width="7"/>
+    <ellipse cx="-24" cy="4" rx="8" ry="13" fill="#3b3037"/><ellipse cx="24" cy="4" rx="8" ry="13" fill="#3b3037"/>
+    <ellipse cx="0" cy="29" rx="14" ry="9" fill="#ffc75a"/><path d="M-22 48Q0 62 22 48" fill="none" stroke="#5a444c" stroke-width="5" stroke-linecap="round"/><g transform="translate(60 -48) rotate(8)"><path d="M0 0C-42-42-72-8 0 13ZM0 0C42-42 72-8 0 13Z" fill="#ed5b94"/><circle r="10" fill="#ed5b94"/></g>
+  </g><g transform="translate(485 1430) scale(0.86)" filter="url(#shadow)">
+    <ellipse cx="-67" cy="-8" rx="18" ry="58" fill="#98daf2"/><ellipse cx="67" cy="-8" rx="18" ry="58" fill="#98daf2"/><circle cx="0" cy="15" r="72" fill="#d9f4ff" stroke="#5a444c" stroke-width="7"/>
+    <ellipse cx="-24" cy="4" rx="8" ry="13" fill="#3b3037"/><ellipse cx="24" cy="4" rx="8" ry="13" fill="#3b3037"/>
+    <ellipse cx="0" cy="29" rx="14" ry="9" fill="#ffc75a"/><path d="M-22 48Q0 62 22 48" fill="none" stroke="#5a444c" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g fill="#ffca58"><path d="M90 620l18 36 40 6-29 28 7 40-36-19-36 19 7-40-29-28 40-6z"/></g>
+  <g fill="#ec5e96"><circle cx="670" cy="690" r="12"/><circle cx="125" cy="820" r="9"/></g>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 1688" role="img" aria-label="传送门爆发">
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="2.8" fill="#11151c" opacity=".22"/></pattern>
+    <pattern id="dotsPink" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.5" fill="#eb2f64" opacity=".28"/></pattern>
+    <filter id="pop"><feDropShadow dx="8" dy="8" stdDeviation="0" flood-color="#090b0f"/></filter>
+  </defs><rect width="780" height="1688" fill="#f8f1e6"/>
+  <circle cx="430" cy="710" r="330" fill="#121726"/><circle cx="430" cy="710" r="283" fill="#49397c"/>
+  <g fill="none" stroke="#58d7ec" stroke-width="15"><ellipse cx="430" cy="710" rx="315" ry="368" transform="rotate(18 430 710)"/><ellipse cx="430" cy="710" rx="250" ry="390" stroke="#eb2f64" transform="rotate(-22 430 710)"/></g>
+  <path d="M0 920L780 520V870L0 1270Z" fill="#ffcf35" opacity=".25"/><path d="M0 1120L780 760V1180L0 1540Z" fill="url(#dots)"/>
+  <g transform="translate(430,690) scale(1.55)">
+    <path d="M0-82Q-76-62-65 21Q-48 75 0 88Q48 75 65 21Q76-62 0-82Z" fill="#473a78" stroke="#090b0f" stroke-width="8"/>
+    <path d="M-53-10Q0-35 53-10Q43 49 0 64Q-43 49-53-10Z" fill="#52d9ee" stroke="#090b0f" stroke-width="7"/>
+    <path d="M-9 1Q-26-18-46-1Q-33 19-10 12ZM9 1Q26-18 46-1Q33 19 10 12Z" fill="#fff" stroke="#090b0f" stroke-width="5"/>
+  </g>
+  <g stroke="#11151c" stroke-width="10"><path d="M40 1660L260 360M750 1660L520 350"/></g>
+</svg>

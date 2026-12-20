@@ -450,6 +450,28 @@
       outline: 3px dashed #ffd35d !important;
       outline-offset: 3px !important;
     }
+    .custom-background {
+      position: absolute; inset: 0; z-index: 0; display: none;
+      pointer-events: none; background-position: center;
+      background-repeat: no-repeat; background-size: cover;
+      opacity: var(--background-opacity, 1);
+    }
+    .custom-background.active { display: block; }
+    .has-custom-background .scene { opacity: 0 !important; }
+    .custom-cartoon {
+      position: absolute; left: 50%; top: 50%; z-index: 1;
+      display: none; pointer-events: none; object-fit: contain;
+      width: var(--cartoon-size, 96px); height: auto;
+      opacity: var(--cartoon-opacity, 1);
+      transform:
+        translate(-50%, -50%)
+        translate(var(--cartoon-x, 145px), var(--cartoon-y, 125px))
+        rotate(var(--cartoon-rotate, 0deg));
+      transform-origin: center center;
+      filter: drop-shadow(0 8px 12px rgba(0,0,0,.2));
+    }
+    .custom-cartoon.active { display: block; }
+    .custom-cartoon.foreground { z-index: 27; }
     body.embed { background: #080d14; }
     body.embed .topbar,
     body.embed .right-column { display: none !important; }
@@ -841,7 +863,9 @@
             <path d="M0 742H390V754H0Z" fill="#3b772b" opacity=".85"/>
           </svg>
 
+          <div class="custom-background" id="customBackground"></div>
           <div class="scene-veil"></div>
+          <img class="custom-cartoon" id="customCartoon" alt="">
           <div class="grid-overlay"></div>
           <div class="app-shell screen-view active" id="appShell" data-screen="home">
             <div class="app-head" data-wb="header" title="点击选择：标题栏">
@@ -1099,6 +1123,7 @@
 
     const audioCache = new Map();
     let activeTheme = 'eldenRing';
+    let activeSoundPack = 'theme';
     let currentAudio = null;
     let scanTimer = null;
 
@@ -1207,14 +1232,17 @@
 
     function playSound(effect, label) {
       const theme = meta[activeTheme].audio;
-      const key = `${theme}/${effect}`;
+      const audioPath = activeSoundPack === 'overwatch'
+        ? `asset_library/overwatch/audio/${effect}.wav`
+        : `../assets/audio/${theme}/${effect}.wav`;
+      const key = `${activeSoundPack}/${theme}/${effect}`;
       if (currentAudio) {
         currentAudio.pause();
         currentAudio.currentTime = 0;
       }
       let audio = audioCache.get(key);
       if (!audio) {
-        audio = new Audio(`../assets/audio/${theme}/${effect}.wav`);
+        audio = new Audio(audioPath);
         audio.preload = 'auto';
         audioCache.set(key, audio);
       }
@@ -1225,7 +1253,7 @@
       });
       document.querySelectorAll('.sound-btn').forEach(b => b.classList.toggle('playing', b.dataset.sound === effect));
       setTimeout(() => document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('playing')), 520);
-      logEvent(`正在播放：<b>${label || effect}</b> · assets/audio/${theme}/${effect}.wav`);
+      logEvent(`正在播放：<b>${label || effect}</b> · ${activeSoundPack === 'overwatch' ? '守望高光提取音效' : '主题原创合成音效'}`);
     }
 
     function updateScreenState(state) {
@@ -1360,6 +1388,41 @@
       if (Number.isFinite(Number(settings.veilOpacity))) {
         style.setProperty('--veil-opacity', String(Number(settings.veilOpacity)));
       }
+      if (Number.isFinite(Number(settings.backgroundOpacity))) {
+        style.setProperty('--background-opacity', String(Number(settings.backgroundOpacity)));
+      }
+      const backgroundElement = document.getElementById('customBackground');
+      const backgroundSource = settings.backgroundData || settings.backgroundAsset;
+      if (backgroundSource) {
+        backgroundElement.style.backgroundImage = `url("${backgroundSource}")`;
+        backgroundElement.classList.add('active');
+        document.body.classList.add('has-custom-background');
+      } else {
+        backgroundElement.style.backgroundImage = '';
+        backgroundElement.classList.remove('active');
+        document.body.classList.remove('has-custom-background');
+      }
+
+      const cartoonElement = document.getElementById('customCartoon');
+      const cartoonSource = settings.cartoonData || settings.cartoonAsset;
+      if (cartoonSource) {
+        if (cartoonElement.src !== new URL(cartoonSource, location.href).href) {
+          cartoonElement.src = cartoonSource;
+        }
+        cartoonElement.classList.add('active');
+      } else {
+        cartoonElement.classList.remove('active');
+        cartoonElement.removeAttribute('src');
+      }
+      cartoonElement.classList.toggle('foreground', Boolean(settings.cartoonForeground));
+      numberVar('--cartoon-size', settings.cartoonSize);
+      numberVar('--cartoon-x', settings.cartoonX);
+      numberVar('--cartoon-y', settings.cartoonY);
+      numberVar('--cartoon-rotate', settings.cartoonRotate);
+      if (Number.isFinite(Number(settings.cartoonOpacity))) {
+        style.setProperty('--cartoon-opacity', String(Number(settings.cartoonOpacity)));
+      }
+      activeSoundPack = settings.soundPack === 'overwatch' ? 'overwatch' : 'theme';
       document.body.classList.toggle('wb-grid', Boolean(settings.grid));
 
       const order = Array.isArray(settings.order) ? settings.order : [

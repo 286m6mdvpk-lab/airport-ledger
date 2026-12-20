@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 1688" role="img" aria-label="报纸分镜">
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="2.8" fill="#11151c" opacity=".22"/></pattern>
+    <pattern id="dotsPink" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2.5" fill="#eb2f64" opacity=".28"/></pattern>
+    <filter id="pop"><feDropShadow dx="8" dy="8" stdDeviation="0" flood-color="#090b0f"/></filter>
+  </defs><rect width="780" height="1688" fill="#f4efe3"/>
+  <g transform="rotate(-3 390 844)"><rect x="-20" y="90" width="820" height="1450" fill="#fffdf4" stroke="#11151c" stroke-width="12"/>
+    <rect x="40" y="140" width="700" height="72" fill="#11151c"/><text x="76" y="193" font-family="Georgia,serif" font-size="48" font-weight="900" fill="#fffdf4">DAILY SIGNAL</text>
+    <rect x="40" y="260" width="330" height="390" fill="url(#dots)" stroke="#11151c" stroke-width="8"/><rect x="405" y="260" width="335" height="390" fill="#52cae9" stroke="#11151c" stroke-width="8"/>
+    <g transform="translate(570,455) scale(0.95)">
+    <path d="M0-82Q-76-62-65 21Q-48 75 0 88Q48 75 65 21Q76-62 0-82Z" fill="#1768d5" stroke="#090b0f" stroke-width="8"/>
+    <path d="M-53-10Q0-35 53-10Q43 49 0 64Q-43 49-53-10Z" fill="#eb2f64" stroke="#090b0f" stroke-width="7"/>
+    <path d="M-9 1Q-26-18-46-1Q-33 19-10 12ZM9 1Q26-18 46-1Q33 19 10 12Z" fill="#fff" stroke="#090b0f" stroke-width="5"/>
+  </g>
+    <g stroke="#11151c" stroke-width="12" opacity=".55"><path d="M45 710H735M45 760H735M45 810H735M45 860H735M45 910H735M45 960H735"/></g>
+    <path d="M50 1070L265 860H520L730 1070H590L500 980H270L180 1070Z" fill="#eb2f64" stroke="#11151c" stroke-width="10"/>
+    <g transform="translate(315 1120)"><g transform="translate(0,0) scale(0.72)">
+    <path d="M0-82Q-76-62-65 21Q-48 75 0 88Q48 75 65 21Q76-62 0-82Z" fill="#ffffff" stroke="#090b0f" stroke-width="8"/>
+    <path d="M-53-10Q0-35 53-10Q43 49 0 64Q-43 49-53-10Z" fill="#eb2f64" stroke="#090b0f" stroke-width="7"/>
+    <path d="M-9 1Q-26-18-46-1Q-33 19-10 12ZM9 1Q26-18 46-1Q33 19 10 12Z" fill="#fff" stroke="#090b0f" stroke-width="5"/>
+  </g></g>
+  </g>
+</svg>

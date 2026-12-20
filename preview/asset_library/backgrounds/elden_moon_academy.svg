@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 1688" role="img" aria-label="月夜学院">
+  <defs>
+    <radialGradient id="sky" cx="73%" cy="17%" r="90%"><stop stop-color="#51452e"/><stop offset=".35" stop-color="#24231f"/><stop offset="1" stop-color="#0b0f15"/></radialGradient>
+    <radialGradient id="gold"><stop stop-color="#fff0b5"/><stop offset=".55" stop-color="#d9af52"/><stop offset="1" stop-color="#8d6927" stop-opacity="0"/></radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
+    <path id="spark" d="M0-7L2-2L7 0L2 2L0 7L-2 2L-7 0L-2-2Z"/>
+  </defs><rect width="780" height="1688" fill="#0d122b"/>
+  <rect width="780" height="1688" fill="url(#sky)" opacity=".38"/>
+  <circle cx="590" cy="250" r="126" fill="#798bdd" opacity=".25"/><circle cx="590" cy="250" r="108" fill="#a7b4fa" opacity=".17"/>
+  <g fill="none" stroke="#837bb5" stroke-width="10" opacity=".5">
+    <path d="M60 850V510Q100 360 140 510V850M235 850V455Q280 292 325 455V850M445 850V480Q490 320 535 480V850M630 850V520Q675 385 720 520V850"/>
+    <path d="M0 850H780M80 720H700"/>
+  </g>
+  <g fill="none" stroke="#6a8ccb" opacity=".27"><circle cx="390" cy="1240" r="90"/><circle cx="390" cy="1240" r="150"/><circle cx="390" cy="1240" r="220"/></g>
+  <g fill="#c7d2ff" opacity=".5"><circle cx="122" cy="310" r="3"/><circle cx="280" cy="180" r="2"/><circle cx="688" cy="470" r="3"/><circle cx="520" cy="620" r="2"/></g>
+</svg>
