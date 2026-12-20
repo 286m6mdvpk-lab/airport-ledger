@@ -49,7 +49,7 @@ void main() {
 
   tearDown(() async => dao.close());
 
-  testWidgets('switching all five themes keeps task data intact', (
+  testWidgets('switching appearance modes keeps task data intact', (
     WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -72,10 +72,10 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    for (final AppThemeSpec spec in AppThemeSpec.all) {
-      await controller.setTheme(spec.id);
+    for (final AppAppearanceMode mode in AppAppearanceMode.values) {
+      await controller.setAppearanceMode(mode);
       await tester.pumpAndSettle();
-      expect(find.textContaining(spec.label), findsWidgets);
+      expect(find.textContaining('Apple 原生风'), findsWidgets);
       expect(vm.task!.id, taskId);
       expect(vm.task!.notifyTime, notifyTime);
       expect(vm.task!.gate, '568A');
@@ -116,7 +116,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings switches theme and states launch/app separation', (
+  testWidgets('settings switches Apple appearance and keeps sound controls', (
     WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -145,20 +145,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('应用内主题外观'), findsOneWidget);
+    expect(find.text('外观与深色模式'), findsOneWidget);
     expect(
-      find.text('仅改变应用内视觉，不改变桌面图标/启动页'),
+      find.text('只保留 Apple 原生风，可跟随系统或手动切换'),
       findsOneWidget,
     );
-    for (final AppThemeSpec spec in AppThemeSpec.all) {
-      expect(find.byKey(ValueKey<String>('theme-${spec.id.name}')), findsOneWidget);
-    }
+    expect(find.byKey(const Key('appearance-mode-control')), findsOneWidget);
+    expect(find.text('跟随系统'), findsOneWidget);
+    expect(find.text('浅色'), findsOneWidget);
+    expect(find.text('深色'), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('theme-minecraft')),
-    );
+    await controller.setAppearanceMode(AppAppearanceMode.dark);
     await tester.pumpAndSettle();
-    expect(controller.themeId, AppThemeId.minecraft);
+    expect(controller.appearanceMode, AppAppearanceMode.dark);
+    expect(controller.theme.brightness, Brightness.dark);
     expect(tester.takeException(), isNull);
   });
 }

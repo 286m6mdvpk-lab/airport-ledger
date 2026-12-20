@@ -83,7 +83,7 @@ class _TeachingModePageState extends State<TeachingModePage> {
 
   String _narrator(AppThemeId id) {
     return switch (id) {
-      AppThemeId.rose => '玫瑰白极简步骤卡',
+      AppThemeId.rose => 'Apple 原生步骤卡',
       AppThemeId.sanrio => '🎀 Kitty风白猫主讲',
       AppThemeId.spiderverse => '🕷 格温风简笔导读',
       AppThemeId.eldenRing => '📖 魔法学院书页 · 辉石法阵',

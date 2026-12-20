@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:airport_ledger/theme/app_themes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
 
 class _MemoryThemeStore implements ThemePreferenceStore {
   final Map<String, String> values = <String, String>{};
@@ -17,43 +18,44 @@ class _MemoryThemeStore implements ThemePreferenceStore {
 }
 
 void main() {
-  test('theme, sound and haptics persist locally', () async {
+  test('single appearance, sound and haptics persist locally', () async {
     final _MemoryThemeStore store = _MemoryThemeStore();
     final ThemeController first = ThemeController(store: store);
     await first.load();
 
     expect(first.themeId, AppThemeId.rose);
-    expect(first.theme.label, '玫瑰红与白色');
+    expect(first.theme.label, 'Apple 原生风');
+    expect(first.appearanceMode, AppAppearanceMode.system);
     expect(first.soundEnabled, isTrue);
     expect(first.hapticsEnabled, isTrue);
 
-    await first.setTheme(AppThemeId.eldenRing);
+    await first.setAppearanceMode(AppAppearanceMode.dark);
     await first.setSoundEnabled(false);
     await first.setHapticsEnabled(false);
 
     final ThemeController reopened = ThemeController(store: store);
     await reopened.load();
-    expect(reopened.themeId, AppThemeId.eldenRing);
-    expect(reopened.theme.assetId, 'elden');
+    expect(reopened.themeId, AppThemeId.rose);
+    expect(reopened.appearanceMode, AppAppearanceMode.dark);
+    expect(reopened.theme.assetId, 'apple');
+    expect(reopened.theme.brightness, Brightness.dark);
     expect(reopened.soundEnabled, isFalse);
     expect(reopened.hapticsEnabled, isFalse);
   });
 
-  test('five themes expose distinct palettes and shared color contrast', () {
-    expect(AppThemeSpec.all.length, 5);
-    expect(
-      AppThemeSpec.all.map((AppThemeSpec item) => item.label).toSet().length,
-      5,
-    );
-    for (final AppThemeSpec spec in AppThemeSpec.all) {
+  test('Apple light and dark variants share one semantic system', () {
+    for (final AppThemeSpec spec in <AppThemeSpec>[
+      AppThemeSpec.rose,
+      AppThemeSpec.appleDark,
+    ]) {
       expect(spec.primary, isNot(spec.backgroundBottom));
       expect(spec.text, isNot(spec.surface));
-      expect(spec.assetId, isNotEmpty);
+      expect(spec.assetId, 'apple');
+      expect(spec.cardRadius, 18);
     }
-    expect(AppThemeSpec.rose.primary.r, greaterThan(0.6));
-    expect(AppThemeSpec.spiderverse.borderWidth, greaterThanOrEqualTo(3));
-    expect(AppThemeSpec.minecraft.cardRadius, 0);
-    expect(AppThemeSpec.eldenRing.brightness.name, 'dark');
+    expect(AppThemeSpec.rose.brightness, Brightness.light);
+    expect(AppThemeSpec.appleDark.brightness, Brightness.dark);
+    expect(AppThemeSpec.appleDark.id, AppThemeSpec.rose.id);
   });
 
   test('fixed cyber brand icons and launch pages exist at expected sizes', () {

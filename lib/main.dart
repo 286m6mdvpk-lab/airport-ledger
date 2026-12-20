@@ -45,7 +45,7 @@ Future<void> main() async {
   );
 }
 
-class AirportLedgerApp extends StatelessWidget {
+class AirportLedgerApp extends StatefulWidget {
   const AirportLedgerApp({
     super.key,
     required this.viewModel,
@@ -58,13 +58,40 @@ class AirportLedgerApp extends StatelessWidget {
   final Future<bool> Function()? offlineModelAvailable;
 
   @override
+  State<AirportLedgerApp> createState() => _AirportLedgerAppState();
+}
+
+class _AirportLedgerAppState extends State<AirportLedgerApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.themeController.updatePlatformBrightness(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    widget.themeController.updatePlatformBrightness(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: themeController,
+      listenable: widget.themeController,
       builder: (BuildContext context, Widget? child) {
-        final AppThemeSpec spec = themeController.theme;
+        final AppThemeSpec spec = widget.themeController.theme;
         return AppThemeScope(
-          controller: themeController,
+          controller: widget.themeController,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
             title: '现场安检台账',
@@ -76,6 +103,8 @@ class AirportLedgerApp extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
             ],
             theme: buildAppThemeData(spec),
+            themeMode: spec.brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+            darkTheme: buildAppThemeData(AppThemeSpec.appleDark),
             builder: (BuildContext context, Widget? navigator) {
               return ThemeBackdrop(
                 spec: spec,
@@ -83,8 +112,8 @@ class AirportLedgerApp extends StatelessWidget {
               );
             },
             home: HomePage(
-              viewModel: viewModel,
-              offlineModelAvailable: offlineModelAvailable,
+              viewModel: widget.viewModel,
+              offlineModelAvailable: widget.offlineModelAvailable,
             ),
           ),
         );

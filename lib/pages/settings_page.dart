@@ -71,7 +71,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
                           const Text(
-                            '应用内主题外观',
+                            '外观与深色模式',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -79,46 +79,41 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '仅改变应用内视觉，不改变桌面图标/启动页',
+                            '只保留 Apple 原生风，可跟随系统或手动切换',
                             style: TextStyle(
                               fontSize: 12,
                               color: spec.muted,
                             ),
                           ),
                           const SizedBox(height: 10),
-                          LayoutBuilder(
-                            builder:
-                                (
-                                  BuildContext context,
-                                  BoxConstraints constraints,
-                                ) {
-                                  final int columns = constraints.maxWidth >= 600
-                                      ? 5
-                                      : constraints.maxWidth >= 330
-                                      ? 2
-                                      : 1;
-                                  const double spacing = 8;
-                                  final double width =
-                                      (constraints.maxWidth - spacing * (columns - 1)) / columns;
-                                  return Wrap(
-                                    spacing: spacing,
-                                    runSpacing: spacing,
-                                    children: AppThemeSpec.all
-                                        .map((
-                                          AppThemeSpec theme,
-                                        ) {
-                                          return SizedBox(
-                                            width: width,
-                                            child: _ThemeChoiceCard(
-                                              theme: theme,
-                                              selected: controller?.themeId == theme.id,
-                                              onTap: () => _selectTheme(theme.id),
-                                            ),
-                                          );
-                                        })
-                                        .toList(growable: false),
-                                  );
-                                },
+                          SegmentedButton<AppAppearanceMode>(
+                            key: const Key('appearance-mode-control'),
+                            showSelectedIcon: false,
+                            segments: const <ButtonSegment<AppAppearanceMode>>[
+                              ButtonSegment<AppAppearanceMode>(
+                                value: AppAppearanceMode.system,
+                                icon: Icon(Icons.brightness_auto_outlined),
+                                label: Text('跟随系统'),
+                              ),
+                              ButtonSegment<AppAppearanceMode>(
+                                value: AppAppearanceMode.light,
+                                icon: Icon(Icons.light_mode_outlined),
+                                label: Text('浅色'),
+                              ),
+                              ButtonSegment<AppAppearanceMode>(
+                                value: AppAppearanceMode.dark,
+                                icon: Icon(Icons.dark_mode_outlined),
+                                label: Text('深色'),
+                              ),
+                            ],
+                            selected: <AppAppearanceMode>{
+                              controller?.appearanceMode ?? AppAppearanceMode.system,
+                            },
+                            onSelectionChanged: (Set<AppAppearanceMode> selected) {
+                              if (selected.isNotEmpty) {
+                                _setAppearance(selected.first);
+                              }
+                            },
                           ),
                         ],
                       ),
@@ -159,7 +154,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             key: const Key('sound-enabled-switch'),
                             contentPadding: EdgeInsets.zero,
                             title: const Text('操作音效'),
-                            subtitle: const Text('默认开启；切换主题会更换音色包'),
+                            subtitle: const Text('低调通用音效，随系统外观保持一致'),
                             value: SoundEffectService.instance.enabled,
                             onChanged: _setSound,
                           ),
@@ -261,15 +256,12 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Future<void> _selectTheme(AppThemeId id) async {
+  Future<void> _setAppearance(AppAppearanceMode mode) async {
     final ThemeController? controller = AppThemeScope.controllerOf(context);
     if (controller == null) {
       return;
     }
-    await controller.setTheme(id);
-    await SoundEffectService.instance.loadTheme(
-      AppThemeSpec.fromId(id).assetId,
-    );
+    await controller.setAppearanceMode(mode);
     await SoundEffectService.instance.play(UiSoundEffect.themeSwitch);
   }
 
@@ -286,103 +278,5 @@ class _SettingsPageState extends State<SettingsPage> {
     final ThemeController? controller = AppThemeScope.controllerOf(context);
     await controller?.setHapticsEnabled(value);
     await SoundEffectService.instance.setHapticsEnabled(value);
-  }
-}
-
-class _ThemeChoiceCard extends StatelessWidget {
-  const _ThemeChoiceCard({
-    required this.theme,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final AppThemeSpec theme;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color foreground = ThemeData.estimateBrightnessForColor(theme.surface) == Brightness.dark
-        ? theme.text
-        : theme.text;
-    return InkWell(
-      key: ValueKey<String>('theme-${theme.id.name}'),
-      borderRadius: BorderRadius.circular(
-        theme.cardRadius > 18 ? 18 : theme.cardRadius,
-      ),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[theme.backgroundTop, theme.backgroundBottom],
-          ),
-          borderRadius: BorderRadius.circular(
-            theme.cardRadius > 18 ? 18 : theme.cardRadius,
-          ),
-          border: Border.all(
-            color: selected ? theme.primary : theme.border,
-            width: selected ? 3 : 2,
-          ),
-          boxShadow: selected
-              ? <BoxShadow>[
-                  BoxShadow(
-                    color: theme.primary.withValues(alpha: 0.28),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : null,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                ThemeTaskAvatar(
-                  seed: theme.id.index,
-                  level: 3,
-                  size: 38,
-                  themeOverride: theme,
-                ),
-                const Spacer(),
-                if (selected)
-                  Icon(
-                    Icons.check_circle,
-                    color: theme.primary,
-                    size: 20,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            Text(
-              theme.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: foreground,
-                fontSize: 12,
-                fontWeight: FontWeight.w900,
-                fontFamily: theme.id == AppThemeId.minecraft ? 'monospace' : null,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              theme.description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: theme.muted,
-                fontSize: 9.5,
-                height: 1.25,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

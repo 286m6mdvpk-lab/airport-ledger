@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppThemeId { rose, sanrio, spiderverse, eldenRing, minecraft }
 
+enum AppAppearanceMode { system, light, dark }
+
 enum ThemeScene { general, teaching, pdf, world }
 
 class AppThemeSpec {
@@ -58,27 +60,52 @@ class AppThemeSpec {
 
   static const AppThemeSpec rose = AppThemeSpec(
     id: AppThemeId.rose,
-    label: '玫瑰红与白色',
-    description: '极简暖白、玫瑰红线框与绯红几何条带',
-    glyph: '✦',
+    label: 'Apple 原生风',
+    description: '系统分组背景、圆角卡片与自适应深色模式',
+    glyph: '✓',
     brightness: Brightness.light,
-    backgroundTop: Color(0xFFFFFBF8),
-    backgroundBottom: Color(0xFFF8E9EC),
+    backgroundTop: Color(0xFFF2F2F7),
+    backgroundBottom: Color(0xFFF2F2F7),
     surface: Color(0xFFFFFFFF),
-    surfaceAlt: Color(0xFFFFF3F5),
-    primary: Color(0xFFB9183F),
-    secondary: Color(0xFFFFD7DF),
-    accent: Color(0xFFE6496C),
-    text: Color(0xFF271A1D),
-    muted: Color(0xFF79666A),
-    border: Color(0xFFD94867),
-    success: Color(0xFF277A45),
-    warning: Color(0xFFB86B00),
-    danger: Color(0xFF9F1230),
-    cardRadius: 8,
-    borderWidth: 1.3,
+    surfaceAlt: Color(0xFFF9F9FB),
+    primary: Color(0xFF007AFF),
+    secondary: Color(0xFFE5E5EA),
+    accent: Color(0xFF5856D6),
+    text: Color(0xFF000000),
+    muted: Color(0xFF6C6C70),
+    border: Color(0xFFD1D1D6),
+    success: Color(0xFF34C759),
+    warning: Color(0xFFFF9500),
+    danger: Color(0xFFFF3B30),
+    cardRadius: 18,
+    borderWidth: 0.5,
     shadowOffset: 2,
-    assetId: 'rose',
+    assetId: 'apple',
+  );
+
+  static const AppThemeSpec appleDark = AppThemeSpec(
+    id: AppThemeId.rose,
+    label: 'Apple 原生风',
+    description: '纯黑分组背景、深灰卡片与系统蓝强调色',
+    glyph: '✓',
+    brightness: Brightness.dark,
+    backgroundTop: Color(0xFF000000),
+    backgroundBottom: Color(0xFF000000),
+    surface: Color(0xFF1C1C1E),
+    surfaceAlt: Color(0xFF2C2C2E),
+    primary: Color(0xFF0A84FF),
+    secondary: Color(0xFF2C2C2E),
+    accent: Color(0xFF64D2FF),
+    text: Color(0xFFFFFFFF),
+    muted: Color(0xFF98989F),
+    border: Color(0xFF38383A),
+    success: Color(0xFF30D158),
+    warning: Color(0xFFFF9F0A),
+    danger: Color(0xFFFF453A),
+    cardRadius: 18,
+    borderWidth: 0.5,
+    shadowOffset: 2,
+    assetId: 'apple',
   );
 
   static const AppThemeSpec sanrio = AppThemeSpec(
@@ -219,37 +246,69 @@ class ThemeController extends ChangeNotifier {
     : _store = store ?? const SharedPreferencesThemeStore();
 
   static const String themeKey = 'phase2_theme';
+  static const String appearanceKey = 'phase3_appearance';
   static const String soundKey = 'phase2_sound_enabled';
   static const String hapticKey = 'phase2_haptic_enabled';
 
   final ThemePreferenceStore _store;
   AppThemeId _themeId = AppThemeId.rose;
+  AppAppearanceMode _appearanceMode = AppAppearanceMode.system;
+  Brightness _platformBrightness = Brightness.light;
   bool _soundEnabled = true;
   bool _hapticsEnabled = true;
 
-  AppThemeId get themeId => _themeId;
-  AppThemeSpec get theme => AppThemeSpec.fromId(_themeId);
+  AppThemeId get themeId => AppThemeId.rose;
+  AppAppearanceMode get appearanceMode => _appearanceMode;
+  AppThemeSpec get theme {
+    final bool useDark = switch (_appearanceMode) {
+      AppAppearanceMode.system => _platformBrightness == Brightness.dark,
+      AppAppearanceMode.light => false,
+      AppAppearanceMode.dark => true,
+    };
+    return useDark ? AppThemeSpec.appleDark : AppThemeSpec.rose;
+  }
+
   bool get soundEnabled => _soundEnabled;
   bool get hapticsEnabled => _hapticsEnabled;
 
   Future<void> load() async {
-    final String? storedTheme = await _store.read(themeKey);
-    _themeId = AppThemeId.values.firstWhere(
-      (AppThemeId value) => value.name == storedTheme,
-      orElse: () => AppThemeId.rose,
+    final String? storedAppearance = await _store.read(appearanceKey);
+    _appearanceMode = AppAppearanceMode.values.firstWhere(
+      (AppAppearanceMode value) => value.name == storedAppearance,
+      orElse: () => AppAppearanceMode.system,
     );
+    _themeId = AppThemeId.rose;
     _soundEnabled = (await _store.read(soundKey)) != 'false';
     _hapticsEnabled = (await _store.read(hapticKey)) != 'false';
     notifyListeners();
   }
 
   Future<void> setTheme(AppThemeId value) async {
-    if (_themeId == value) {
+    if (_themeId == AppThemeId.rose) {
       return;
     }
-    _themeId = value;
-    await _store.write(themeKey, value.name);
+    _themeId = AppThemeId.rose;
+    await _store.write(themeKey, AppThemeId.rose.name);
     notifyListeners();
+  }
+
+  Future<void> setAppearanceMode(AppAppearanceMode value) async {
+    if (_appearanceMode == value) {
+      return;
+    }
+    _appearanceMode = value;
+    await _store.write(appearanceKey, value.name);
+    notifyListeners();
+  }
+
+  void updatePlatformBrightness(Brightness value) {
+    if (_platformBrightness == value) {
+      return;
+    }
+    _platformBrightness = value;
+    if (_appearanceMode == AppAppearanceMode.system) {
+      notifyListeners();
+    }
   }
 
   Future<void> setSoundEnabled(bool value) async {
@@ -291,13 +350,14 @@ class AppThemeScope extends InheritedNotifier<ThemeController> {
 }
 
 ThemeData buildAppThemeData(AppThemeSpec spec) {
+  final bool apple = spec.assetId == 'apple';
   final ColorScheme scheme =
       ColorScheme.fromSeed(
         seedColor: spec.primary,
         brightness: spec.brightness,
       ).copyWith(
         primary: spec.primary,
-        onPrimary: spec.brightness == Brightness.dark ? const Color(0xFF17130D) : Colors.white,
+        onPrimary: spec.primary.computeLuminance() > 0.55 ? Colors.black : Colors.white,
         secondary: spec.secondary,
         surface: spec.surface,
         onSurface: spec.text,
@@ -312,10 +372,10 @@ ThemeData buildAppThemeData(AppThemeSpec spec) {
     scaffoldBackgroundColor: spec.backgroundBottom,
     appBarTheme: AppBarTheme(
       centerTitle: false,
-      backgroundColor: spec.surface,
+      backgroundColor: apple ? Colors.transparent : spec.surface,
       foregroundColor: spec.text,
       elevation: 0,
-      scrolledUnderElevation: 1,
+      scrolledUnderElevation: apple ? 0 : 1,
       titleTextStyle: TextStyle(
         color: spec.text,
         fontSize: 20,
@@ -328,23 +388,32 @@ ThemeData buildAppThemeData(AppThemeSpec spec) {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: spec.border, width: spec.borderWidth),
+        side: BorderSide(
+          color: apple ? spec.border.withValues(alpha: 0.32) : spec.border,
+          width: spec.borderWidth,
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        minimumSize: apple ? const Size(44, 46) : null,
         backgroundColor: spec.primary,
         foregroundColor: scheme.onPrimary,
         shape: RoundedRectangleBorder(borderRadius: radius),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        textStyle: TextStyle(fontWeight: apple ? FontWeight.w700 : FontWeight.w800),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        minimumSize: apple ? const Size(44, 46) : null,
         foregroundColor: spec.primary,
-        side: BorderSide(color: spec.border, width: spec.borderWidth),
+        backgroundColor: apple ? spec.primary.withValues(alpha: 0.10) : Colors.transparent,
+        side: BorderSide(
+          color: apple ? Colors.transparent : spec.border,
+          width: spec.borderWidth,
+        ),
         shape: RoundedRectangleBorder(borderRadius: radius),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        textStyle: TextStyle(fontWeight: apple ? FontWeight.w700 : FontWeight.w800),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -355,7 +424,7 @@ ThemeData buildAppThemeData(AppThemeSpec spec) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: spec.surface,
+      fillColor: apple ? spec.surfaceAlt : spec.surface,
       labelStyle: TextStyle(color: spec.muted),
       hintStyle: TextStyle(color: spec.muted),
       prefixIconColor: spec.primary,
@@ -444,6 +513,18 @@ class ThemeBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
+    if (spec.assetId == 'apple') {
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[spec.backgroundTop, spec.backgroundBottom],
+          ).createShader(rect),
+      );
+      return;
+    }
     Color top = spec.backgroundTop;
     Color bottom = spec.backgroundBottom;
     if (spec.id == AppThemeId.eldenRing && scene == ThemeScene.teaching) {
@@ -1252,6 +1333,29 @@ class _ThemePanelPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
     final double radius = spec.cardRadius;
+    if (spec.assetId == 'apple') {
+      final RRect body = RRect.fromRectAndRadius(
+        rect.deflate(0.5),
+        Radius.circular(radius),
+      );
+      canvas.drawRRect(
+        body.shift(const Offset(0, 2)),
+        Paint()
+          ..color = Colors.black.withValues(
+            alpha: spec.brightness == Brightness.dark ? 0.26 : 0.075,
+          )
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+      );
+      canvas.drawRRect(body, Paint()..color = fill);
+      canvas.drawRRect(
+        body,
+        Paint()
+          ..color = spec.border.withValues(alpha: 0.25)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.6,
+      );
+      return;
+    }
 
     // Every theme gets a real silhouette and shadow before its material accents.
     // The decoration stays near the edges so task text remains easy to scan.
@@ -1725,6 +1829,54 @@ class _TaskAvatarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Rect rect = Offset.zero & size;
+    if (spec.assetId == 'apple') {
+      final RRect shape = RRect.fromRectAndRadius(
+        rect.deflate(size.width * 0.05),
+        Radius.circular(size.width * 0.27),
+      );
+      canvas.drawRRect(
+        shape.shift(Offset(0, size.height * 0.05)),
+        Paint()
+          ..color = const Color(0xFF007AFF).withValues(alpha: 0.22)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.width * 0.08),
+      );
+      canvas.drawRRect(
+        shape,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: const <Color>[Color(0xFF64B9FF), Color(0xFF007AFF)],
+          ).createShader(rect),
+      );
+      final Paint white = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width * 0.055
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      final Rect page = Rect.fromCenter(
+        center: Offset(size.width * 0.50, size.height * 0.50),
+        width: size.width * 0.34,
+        height: size.height * 0.42,
+      );
+      final RRect paper = RRect.fromRectAndRadius(
+        page,
+        Radius.circular(size.width * 0.055),
+      );
+      canvas.drawRRect(paper, white);
+      canvas.drawLine(
+        Offset(size.width * 0.41, size.height * 0.43),
+        Offset(size.width * 0.59, size.height * 0.43),
+        white,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.41, size.height * 0.54),
+        Offset(size.width * 0.55, size.height * 0.54),
+        white,
+      );
+      return;
+    }
     final RRect background = RRect.fromRectAndRadius(
       rect,
       Radius.circular(

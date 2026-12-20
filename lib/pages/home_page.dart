@@ -365,33 +365,33 @@ class _HomePageState extends State<HomePage> {
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool compact = constraints.maxWidth < 430;
         return DecoratedBox(
-          decoration: BoxDecoration(
-            color: spec.surface.withValues(
-              alpha: switch (spec.id) {
-                AppThemeId.rose => 0.9,
-                AppThemeId.sanrio => 0.64,
-                AppThemeId.spiderverse => 0.72,
-                AppThemeId.eldenRing => 0.38,
-                AppThemeId.minecraft => 0.58,
-              },
-            ),
-            border: Border(
-              bottom: BorderSide(
-                color: spec.border.withValues(alpha: 0.65),
-                width: spec.borderWidth,
-              ),
-            ),
-          ),
+          decoration: const BoxDecoration(color: Colors.transparent),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 9, 8, 9),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 5),
             child: Row(
               children: <Widget>[
-                Text(
-                  spec.glyph,
-                  style: TextStyle(
-                    fontSize: 25,
-                    color: spec.primary,
-                    fontWeight: FontWeight.w900,
+                Container(
+                  width: 39,
+                  height: 39,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[Color(0xFF64B9FF), Color(0xFF007AFF)],
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.24),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.fact_check_rounded,
+                    color: Colors.white,
+                    size: 21,
                   ),
                 ),
                 const SizedBox(width: 9),
@@ -403,12 +403,13 @@ class _HomePageState extends State<HomePage> {
                         '机场现场安检台账',
                         style: TextStyle(
                           color: spec.text,
-                          fontSize: compact ? 18 : 21,
-                          fontWeight: FontWeight.w900,
+                          fontSize: compact ? 22 : 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.7,
                         ),
                       ),
                       Text(
-                        '${spec.label} · 离线优先 · 本地保存',
+                        '${spec.label} · 离线优先 · 自动深色',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 11, color: spec.muted),
@@ -577,7 +578,6 @@ class _HomePageState extends State<HomePage> {
         final Task task = tasks[index];
         return _TaskCard(
           task: task,
-          level: widget.viewModel.growthLevelFor(task),
           onOpen: () => _openTask(task),
           onDelete: () => _deleteTask(task),
           onNotify: task.notifyTime == null ? () => _recordQuick(task, '通知') : null,
@@ -626,7 +626,6 @@ class _StatCard extends StatelessWidget {
 class _TaskCard extends StatelessWidget {
   const _TaskCard({
     required this.task,
-    required this.level,
     required this.onOpen,
     required this.onDelete,
     required this.onNotify,
@@ -636,7 +635,6 @@ class _TaskCard extends StatelessWidget {
   });
 
   final Task task;
-  final int level;
   final VoidCallback onOpen;
   final VoidCallback onDelete;
   final VoidCallback? onNotify;
@@ -664,7 +662,7 @@ class _TaskCard extends StatelessWidget {
                   children: <Widget>[
                     ThemeTaskAvatar(
                       seed: task.decorationSeed,
-                      level: level,
+                      level: 1,
                       size: 50,
                     ),
                     const SizedBox(width: 10),
@@ -691,11 +689,6 @@ class _TaskCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ),
-                    ThemeReward(
-                      seed: task.decorationSeed,
-                      level: level,
-                      compact: true,
                     ),
                     IconButton(
                       tooltip: '删除任务',

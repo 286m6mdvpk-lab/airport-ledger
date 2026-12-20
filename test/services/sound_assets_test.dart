@@ -11,12 +11,13 @@ void main() {
     'spiderverse',
     'elden',
     'minecraft',
+    'apple',
   ];
   final List<UiSoundEffect> effects = UiSoundEffect.values
       .where((UiSoundEffect effect) => !effect.isLegacy)
       .toList(growable: false);
 
-  test('all five themes contain all 17 original WAV files', () {
+  test('all sound packs contain all 17 original WAV files', () {
     expect(effects.length, 17);
     for (final String theme in themes) {
       for (final UiSoundEffect effect in effects) {
