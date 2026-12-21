@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import win32clipboard
+import win32con
 import win32gui
 from PIL import ImageGrab
 from pywinauto import keyboard, mouse
@@ -46,6 +47,17 @@ def find_search_window(group: str) -> int:
 
 
 def focus_window(handle: int) -> None:
+    # Keep the narrow search pane above browser/editor windows so screenshots
+    # always capture the requested result list rather than an occluding app.
+    win32gui.SetWindowPos(
+        handle,
+        win32con.HWND_TOPMOST,
+        0,
+        0,
+        0,
+        0,
+        win32con.SWP_NOMOVE | win32con.SWP_NOSIZE,
+    )
     win32gui.ShowWindow(handle, 9)
     try:
         win32gui.SetForegroundWindow(handle)
@@ -169,9 +181,11 @@ def main() -> None:
     pages.mkdir(parents=True, exist_ok=True)
     handle = find_search_window(args.group)
     left, top, right, bottom = win32gui.GetWindowRect(handle)
-    content_left = 265 if args.group == "低调人群" else 10
-    content_top = 145 if args.group == "低调人群" else 135
-    click_center_x = 500 if args.group == "低调人群" else (right - left) // 2
+    # Current WeChat builds use the same compact result pane for both groups;
+    # the title contains the group name instead of changing pane geometry.
+    content_left = 10
+    content_top = 135
+    click_center_x = (right - left) // 2
     focus_window(handle)
     if not args.keep_position:
         # Force the native result list to the top before collecting pages.

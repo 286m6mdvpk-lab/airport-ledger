@@ -152,6 +152,29 @@ def load_wechat_messages() -> list[dict[str, object]]:
     return list(unique.values())
 
 
+def rebuild_verified_splits(verified: list[dict[str, object]]) -> tuple[int, int, int]:
+    for directory in (TRAIN, VAL, TEST):
+        for child in directory.glob("*"):
+            if child.is_file():
+                child.unlink()
+    total = len(verified)
+    test_count = min(max(round(total * 0.15), 0), total)
+    val_count = min(max(round(total * 0.15), 0), total - test_count)
+    train_count = total - test_count - val_count
+    for index, item in enumerate(verified):
+        split = (
+            TEST
+            if index < test_count
+            else VAL
+            if index < test_count + val_count
+            else TRAIN
+        )
+        (split / "labels.jsonl").open("a", encoding="utf-8").write(
+            json.dumps(item, ensure_ascii=False) + "\n"
+        )
+    return train_count, val_count, test_count
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path, nargs="?", default=Path(r"D:\单子"))
@@ -160,6 +183,11 @@ def main() -> None:
         "--candidate-manifest",
         type=Path,
         help="wechat_image_triage.jsonl；只处理 isSignFormCandidate=true 的图片。",
+    )
+    parser.add_argument(
+        "--preannotation-output",
+        type=Path,
+        default=PRELIMINARY / "preannotations.jsonl",
     )
     args = parser.parse_args()
 
@@ -245,7 +273,8 @@ def main() -> None:
             flush=True,
         )
 
-    output = PRELIMINARY / "preannotations.jsonl"
+    output = args.preannotation_output
+    output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -261,21 +290,11 @@ def main() -> None:
                 continue
             if item.get("verified") is True:
                 verified.append(item)
-    for directory in (TRAIN, VAL, TEST):
-        for child in directory.glob("*"):
-            if child.is_file():
-                child.unlink()
     total = len(verified)
-    test_count = min(max(round(total * 0.15), 0), total)
-    val_count = min(max(round(total * 0.15), 0), total - test_count)
-    for index, item in enumerate(verified):
-        split = TEST if index < test_count else VAL if index < test_count + val_count else TRAIN
-        (split / "labels.jsonl").open("a", encoding="utf-8").write(
-            json.dumps(item, ensure_ascii=False) + "\n"
-        )
+    train_count, val_count, test_count = rebuild_verified_splits(verified)
     print(
         f"wrote {len(rows)} preannotations to {output}; "
-        f"verified labels={total}, train={total-test_count-val_count}, "
+        f"verified labels={total}, train={train_count}, "
         f"val={val_count}, test={test_count}"
     )
 

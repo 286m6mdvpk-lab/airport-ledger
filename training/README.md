@@ -3,7 +3,8 @@
 ## 当前数据状态
 
 - `D:\单子`：32 张签单照片，另有用户提供的深圳航空样例 1 张。
-- 人工确认答案：2 张（`dataset/form_ocr/labels/labels.jsonl`）。
+- 已核对答案：13 张（用户直接确认 2 张，完整微信群台账核对 11 张）。
+- 当前划分：train 9、val 2、test 2；台账未出现的 `staffCount` 保持 `null`，不自动脑补。
 - 微信群界面采集：`低调人群` 9 条、`不吵不闹不炫耀` 60 条完整台账文本；另有逐页界面截图和 OCR 记录。
 - 微信群图片采集：两个群共保存 122 张不同哈希图片；OCR 初筛得到 26 张签单候选（其中包含 1 张需排除的航班动态屏截图）。
 - 自动预标注：26 张微信候选，全部标记 `verified=false`，不得直接当作验收测试集。
@@ -46,6 +47,7 @@ python tool/collect_wechat_images.py --source-group 不吵不闹不炫耀 --home
 # OCR 初筛并准备待人工确认的预标注
 python tool/triage_wechat_sign_images.py
 python tool/prepare_form_dataset.py --candidate-manifest dataset/form_ocr/preliminary/wechat_image_triage.jsonl
+python tool/verify_labels_from_group_ledgers.py
 ```
 
 ## 建议环境
