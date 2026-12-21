@@ -50,9 +50,27 @@ void main() {
         carrierRep: '张权',
       ),
     );
+    final Task fmZero = Task(
+      id: 'preview-fm-zero',
+      notifyTime: DateTime(2026, 12, 15, 17, 0).millisecondsSinceEpoch,
+      arriveTime: DateTime(2026, 12, 15, 17, 4).millisecondsSinceEpoch,
+      leaveTime: DateTime(2026, 12, 15, 17, 28).millisecondsSinceEpoch,
+      fields: const TaskFields(
+        airline: '上海航空',
+        flightDate: '2026.12.15',
+        flightNo: 'FM9334',
+        aircraftNo: 'B-226F',
+        gate: '566A',
+        baggageCount: 0,
+        staffCount: 2,
+        securityStaff: <String>['黄冠智', '楚浩天'],
+        carrierRep: '靳晴',
+      ),
+    );
     final List<int> bytes = await const PdfExportService().buildStructuredPdfBytes(<Task>[
       normal,
       noLuggage,
+      fmZero,
     ]);
     final File output = File(
       r'D:\ppt\out\结构化台账PDF_预览.pdf',
