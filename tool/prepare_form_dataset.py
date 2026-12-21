@@ -90,7 +90,10 @@ def parse_fields(text: str) -> dict[str, object]:
     prefix_pattern = "|".join(sorted(AIRLINES, key=len, reverse=True))
     flight_match = re.search(rf"({prefix_pattern})(\d{{3,4}})(?!\d)", upper)
     flight_no = "".join(flight_match.groups()) if flight_match else ""
-    aircraft_match = re.search(r"B[—一\-]?([A-Z0-9]{4,6})", upper)
+    # Chinese civil registrations in these forms use four characters after
+    # "B-". OCR concatenates the next table cell, so a greedy 4-6 character
+    # match would absorb fields such as staff count or gate suffix.
+    aircraft_match = re.search(r"B[—一\-]?([A-Z0-9]{4})", upper)
     aircraft_no = f"B-{aircraft_match.group(1)}" if aircraft_match else ""
     gate_match = re.search(r"(?<!\d)(5\d{2})([AB]?)(?!\d)", upper)
     gate = "".join(gate_match.groups()) if gate_match else ""
@@ -123,6 +126,7 @@ def load_wechat_messages() -> list[dict[str, object]]:
         "gaodiao_group_relaxed.jsonl",
         "gaodiao_group_messages.jsonl",
         "gaodiao_group_messages_from_pages.jsonl",
+        "second_group_messages.jsonl",
     ):
         path = DATASET / "wechat_raw" / name
         if not path.exists():
@@ -136,9 +140,10 @@ def load_wechat_messages() -> list[dict[str, object]]:
             if timestamp is not None:
                 item["_time"] = timestamp
                 candidates.append(item)
-    unique: dict[tuple[object, object, object], dict[str, object]] = {}
+    unique: dict[tuple[object, object, object, object], dict[str, object]] = {}
     for item in candidates:
         key = (
+            item.get("sourceGroup", ""),
             item.get("flightNo"),
             item.get("aircraftNo"),
             str(item.get("ledgerText", ""))[:80],
@@ -151,16 +156,37 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path, nargs="?", default=Path(r"D:\单子"))
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument(
+        "--candidate-manifest",
+        type=Path,
+        help="wechat_image_triage.jsonl；只处理 isSignFormCandidate=true 的图片。",
+    )
     args = parser.parse_args()
 
-    files = sorted(args.source.glob("*.jpg"))
+    items: list[tuple[Path, str, str]] = []
+    if args.candidate_manifest:
+        for line in args.candidate_manifest.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            if item.get("isSignFormCandidate") is not True:
+                continue
+            source = Path(str(item["image"]))
+            group = str(item.get("sourceGroup", ""))
+            group_prefix = "gaodiao__" if group == "低调人群" else "second__"
+            items.append((source, f"{group_prefix}{source.name}", group))
+    else:
+        items = [
+            (source, source.name, "")
+            for source in sorted(args.source.glob("*.jpg"))
+        ]
     if args.limit:
-        files = files[: args.limit]
+        items = items[: args.limit]
     engine = RapidOCR()
     messages = load_wechat_messages()
     rows: list[dict[str, object]] = []
-    for index, source in enumerate(files, 1):
-        target = IMAGES / source.name
+    for index, (source, dataset_name, source_group) in enumerate(items, 1):
+        target = IMAGES / dataset_name
         if not target.exists():
             shutil.copy2(source, target)
         result = engine(str(target))
@@ -168,30 +194,40 @@ def main() -> None:
         fields = parse_fields("".join(texts))
         image_time = read_image_name_time(source.name)
         candidates: list[dict[str, object]] = []
-        if image_time is not None:
-            for message in messages:
-                score = 0
-                if fields["flightNo"] and fields["flightNo"] == message.get("flightNo"):
-                    score += 4
-                if fields["aircraftNo"] and fields["aircraftNo"] == message.get("aircraftNo"):
-                    score += 3
-                if fields["gate"] and f"前往{fields['gate']}" in str(message.get("ledgerText", "")):
-                    score += 2
+        for message in messages:
+            message_group = str(message.get("sourceGroup", ""))
+            if source_group and message_group and source_group != message_group:
+                continue
+            score = 0
+            if fields["flightNo"] and fields["flightNo"] == message.get("flightNo"):
+                score += 4
+            if fields["aircraftNo"] and fields["aircraftNo"] == message.get("aircraftNo"):
+                score += 3
+            if fields["gate"] and f"前往{fields['gate']}" in str(message.get("ledgerText", "")):
+                score += 2
+            distance: int | None = None
+            if image_time is not None:
                 distance = abs(int(message["_time"]) - image_time)
                 if distance <= 10 * 60 * 1000:
                     score += 3
-                if score >= 5:
-                    candidates.append(
-                        {
-                            "score": score,
-                            "timeDifferenceMinutes": round(distance / 60000, 1),
-                            "ledgerText": message.get("ledgerText"),
-                            "flightNo": message.get("flightNo"),
-                        }
-                    )
+            if score >= 5:
+                candidates.append(
+                    {
+                        "score": score,
+                        "timeDifferenceMinutes": (
+                            round(distance / 60000, 1)
+                            if distance is not None
+                            else None
+                        ),
+                        "ledgerText": message.get("ledgerText"),
+                        "flightNo": message.get("flightNo"),
+                        "sourceGroup": message_group or None,
+                    }
+                )
         candidates.sort(key=lambda item: item["score"], reverse=True)
         row = {
-            "image": f"images/{source.name}",
+            "image": f"images/{dataset_name}",
+            "sourceGroup": source_group,
             "sourceFile": str(source),
             "imageTimestamp": image_time,
             "ocrLines": texts,
@@ -202,7 +238,7 @@ def main() -> None:
         }
         rows.append(row)
         print(
-            f"{index:02d}/{len(files)} {source.name}: "
+            f"{index:02d}/{len(items)} {dataset_name}: "
             f"flight={fields['flightNo'] or '?'} "
             f"aircraft={fields['aircraftNo'] or '?'} "
             f"candidates={len(candidates)}",

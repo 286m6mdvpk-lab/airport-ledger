@@ -12,6 +12,7 @@ import logging
 import re
 import time
 import hashlib
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -22,21 +23,20 @@ from pywinauto import keyboard, mouse
 from rapidocr import RapidOCR
 
 
-OUTPUT = Path(r"D:\ppt\airport_ledger\dataset\form_ocr\wechat_raw")
-PAGES = OUTPUT / "pages"
-OUTPUT.mkdir(parents=True, exist_ok=True)
-PAGES.mkdir(parents=True, exist_ok=True)
-
 logging.getLogger("RapidOCR").setLevel(logging.ERROR)
 
 
-def find_search_window() -> int:
+def find_search_window(group: str) -> int:
     found: list[int] = []
 
     def callback(handle: int, _: object) -> None:
         if not win32gui.IsWindowVisible(handle):
             return
-        if win32gui.GetWindowText(handle) == "搜索聊天记录":
+        title = win32gui.GetWindowText(handle)
+        if (
+            title == "搜索聊天记录"
+            or (group in title and "聊天记录" in title)
+        ):
             found.append(handle)
 
     win32gui.EnumWindows(callback, None)
@@ -143,42 +143,125 @@ def message_key(record: dict[str, object]) -> str:
 
 
 def main() -> None:
-    handle = find_search_window()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--group",
+        choices=("低调人群", "不吵不闹不炫耀"),
+        default="低调人群",
+    )
+    parser.add_argument(
+        "--keep-position",
+        action="store_true",
+        help="从当前界面位置继续，并合并该群上次保存的记录。",
+    )
+    parser.add_argument("--max-pages", type=int, default=220)
+    parser.add_argument(
+        "--wheel-step",
+        type=int,
+        default=-88,
+        help="每次向下滚动使用的滚轮步数；默认保留重叠地快速浏览结果。",
+    )
+    args = parser.parse_args()
+    output = Path(
+        r"D:\ppt\airport_ledger\dataset\form_ocr\wechat_raw"
+    )
+    pages = output / ("pages" if args.group == "低调人群" else "pages-second-group")
+    pages.mkdir(parents=True, exist_ok=True)
+    handle = find_search_window(args.group)
     left, top, right, bottom = win32gui.GetWindowRect(handle)
+    content_left = 265 if args.group == "低调人群" else 10
+    content_top = 145 if args.group == "低调人群" else 135
+    click_center_x = 500 if args.group == "低调人群" else (right - left) // 2
     focus_window(handle)
-    # Force the native result list to the top before collecting pages.
-    for _ in range(28):
-        mouse.scroll(coords=(left + 500, top + 410), wheel_dist=30)
-        time.sleep(0.1)
-    time.sleep(1.5)
+    if not args.keep_position:
+        # Force the native result list to the top before collecting pages.
+        for _ in range(28):
+            mouse.scroll(coords=(left + click_center_x, top + 410), wheel_dist=30)
+            time.sleep(0.1)
+        time.sleep(1.5)
 
     engine = RapidOCR()
+    output_file = output / (
+        "gaodiao_group_messages.jsonl"
+        if args.group == "低调人群"
+        else "second_group_messages.jsonl"
+    )
     records: dict[str, dict[str, object]] = {}
+    if args.keep_position and output_file.exists():
+        for line in output_file.read_text(encoding="utf-8").splitlines():
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            records[message_key(item)] = item
+    if args.keep_position:
+        # Recover any complete messages captured just before an interrupted
+        # run. Clipboard copies remain the preferred source; this is a safe
+        # page-OCR fallback and never changes train/test verification flags.
+        for page_json in sorted(pages.glob("page-*.json")):
+            try:
+                page_data = json.loads(page_json.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+            for item in parse_page(list(page_data.get("lines", []))):
+                item["sourceGroup"] = args.group
+                records.setdefault(message_key(item), item)
+    existing_numbers = [
+        int(match.group(1))
+        for path in pages.glob("page-*.png")
+        if (match := re.fullmatch(r"page-(\d+)\.png", path.name))
+    ]
+    start_page = (max(existing_numbers) + 1) if args.keep_position and existing_numbers else 0
     unchanged_images = 0
     previous_image_hash = ""
-    for page_index in range(220):
+    for loop_index in range(args.max_pages):
+        page_index = start_page + loop_index
         focus_window(handle)
         image = ImageGrab.grab(bbox=(left, top, right, bottom)).convert("RGB")
-        image.save(PAGES / f"page-{page_index:03d}.png")
-        crop_box = (265, 145, image.width, image.height)
+        image.save(pages / f"page-{page_index:03d}.png")
+        crop_box = (content_left, content_top, image.width, image.height)
         crop = np.asarray(image.crop(crop_box))
         image_hash = hashlib.md5(crop.tobytes()).hexdigest()
         result = engine(crop)
         items = ordered_items(result)
         lines = [item[0] for item in items]
-        (PAGES / f"page-{page_index:03d}.json").write_text(
+        (pages / f"page-{page_index:03d}.json").write_text(
             json.dumps({"lines": lines}, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
         # Click each visible message start and copy the complete native message.
         page_records: list[dict[str, object]] = []
         begin_pattern = re.compile(r"(?:20\d{2}年)?\d{1,2}月\d{1,2}日\d{4}时")
-        for text, x, y in items:
+        message_starts = [
+            index
+            for index, (text, _x, _y) in enumerate(items)
+            if begin_pattern.search(re.sub(r"\s+", "", text))
+        ]
+        for position, item_index in enumerate(message_starts):
+            next_index = (
+                message_starts[position + 1]
+                if position + 1 < len(message_starts)
+                else len(items)
+            )
+            nearby = re.sub(
+                r"\s+",
+                "",
+                "".join(entry[0] for entry in items[item_index:next_index]),
+            )
+            # Arrival-only notices cannot become form labels. Skipping their
+            # clicks avoids repeatedly moving the native result list.
+            if "撤岗" not in nearby or "航班号" not in nearby or "机号" not in nearby:
+                continue
+            text, x, y = items[item_index]
             compact = re.sub(r"\s+", "", text)
             if not begin_pattern.search(compact):
                 continue
-            click_x = int(left + 265 + min(max(x + 40, 40), image.width - 290))
-            click_y = int(top + 145 + y)
+            click_x = int(
+                left
+                + content_left
+                + min(max(x + 40, 40), image.width - content_left - 25)
+            )
+            click_y = int(top + content_top + y)
             clear_clipboard()
             mouse.click(coords=(click_x, click_y))
             time.sleep(0.12)
@@ -194,7 +277,7 @@ def main() -> None:
             key = message_key(record)
             if key not in records:
                 record["sourceHandle"] = str(handle)
-                record["sourceGroup"] = "低调人群"
+                record["sourceGroup"] = args.group
                 records[key] = record
         if image_hash == previous_image_hash:
             unchanged_images += 1
@@ -207,10 +290,12 @@ def main() -> None:
         )
         if unchanged_images >= 3:
             break
-        mouse.scroll(coords=(left + 520, top + 430), wheel_dist=-22)
+        mouse.scroll(
+            coords=(left + click_center_x, top + 430),
+            wheel_dist=args.wheel_step,
+        )
         time.sleep(0.8)
 
-    output_file = OUTPUT / "gaodiao_group_messages.jsonl"
     with output_file.open("w", encoding="utf-8") as handle_out:
         for record in records.values():
             handle_out.write(json.dumps(record, ensure_ascii=False) + "\n")

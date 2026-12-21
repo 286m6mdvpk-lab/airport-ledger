@@ -2,11 +2,12 @@
 
 ## 当前数据状态
 
-- `D:\单子`：32 张签单照片。
+- `D:\单子`：32 张签单照片，另有用户提供的深圳航空样例 1 张。
 - 人工确认答案：2 张（`dataset/form_ocr/labels/labels.jsonl`）。
-- 微信群界面采集：9 条可确认的完整台账文本，及其原始 OCR 页面。
-- 自动预标注：32 张，全部标记 `verified=false`，不得直接当作验收测试集。
-- 透视表格裁剪：32 张表格、384 个字段单元图，位于 `dataset/form_ocr/cells/`。
+- 微信群界面采集：`低调人群` 9 条、`不吵不闹不炫耀` 60 条完整台账文本；另有逐页界面截图和 OCR 记录。
+- 微信群图片采集：两个群共保存 122 张不同哈希图片；OCR 初筛得到 26 张签单候选（其中包含 1 张需排除的航班动态屏截图）。
+- 自动预标注：26 张微信候选，全部标记 `verified=false`，不得直接当作验收测试集。
+- 透视表格裁剪：59 张表格、649 个字段单元图，位于 `dataset/form_ocr/cells/`。
 
 当前数量不足以执行满足门槛的微调，因此训练脚本设置了数据量守门条件。
 
@@ -20,6 +21,7 @@ dataset/form_ocr/
   labels/labels.jsonl     仅保存 verified=true 的人工确认答案
   train/ val/ test/       按人工确认答案划分
   wechat_raw/             微信聊天搜索界面 OCR 原始结果
+  preliminary/wechat_image_triage.jsonl  微信图片 OCR 初筛结果
 ```
 
 ## 搭配规则
@@ -29,6 +31,22 @@ dataset/form_ocr/
 3. 允许代发、顺序颠倒，最终由 `verified=true` 人工确认。
 4. 自动预标注不能直接设置 `verified=true`。
 5. 空白件数用 `null`，只有明确写“0/零”才使用 `0`。
+
+## 采集工具
+
+```powershell
+# 逐页复制并去重群内完整台账
+python tool/collect_wechat_ledger.py --group 低调人群
+python tool/collect_wechat_ledger.py --group 不吵不闹不炫耀
+
+# 在已打开的群聊中逐屏下载不同图片
+python tool/collect_wechat_images.py --source-group 低调人群 --home-keys
+python tool/collect_wechat_images.py --source-group 不吵不闹不炫耀 --home-keys
+
+# OCR 初筛并准备待人工确认的预标注
+python tool/triage_wechat_sign_images.py
+python tool/prepare_form_dataset.py --candidate-manifest dataset/form_ocr/preliminary/wechat_image_triage.jsonl
+```
 
 ## 建议环境
 
