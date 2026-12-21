@@ -104,8 +104,11 @@ class FormOcrParser {
     final String compact = lines.map((_OcrLine line) => line.compact).join('\n');
     final String upper = compact.toUpperCase();
 
-    final String airline = _parseAirline(upper);
     final _FlightMatch? flight = _parseFlightNumber(upper);
+    final String derivedAirline = flight == null
+        ? ''
+        : TaskFields.airlineFromFlightNo(flight.value);
+    final String airline = derivedAirline.isEmpty ? _parseAirline(upper) : derivedAirline;
     final String aircraftNo = _parseAircraftNo(upper);
     final String flightDate = _parseFlightDate(upper);
     final String gate = _parseGateFromLines(lines) ?? _parseGate(upper);
@@ -207,8 +210,9 @@ class FormOcrParser {
         .replaceAll('·', '')
         .replaceAll('－', '-')
         .replaceAll('—', '-');
+    final String prefixes = TaskFields.airlineByFlightPrefix.keys.join('|');
     final RegExp standard = RegExp(
-      r'(ZH|CZ|MU|CA|FM|HU|MF|SC|3U|HO|9C|JD|GS|EU|KY|GJ|G5|PN|8L|KN|FU|UQ|GX|DR|QW|DZ|A6)(\d{3,4})(?!\d)',
+      '($prefixes)(\\d{3,4})(?!\\d)',
     );
     final RegExpMatch? match = standard.firstMatch(corrected);
     if (match != null) {
@@ -355,11 +359,14 @@ class FormOcrParser {
       if (line.region.centerY <= headerY) {
         continue;
       }
-      final RegExpMatch? number = RegExp(r'^\d{1,2}$').firstMatch(line.compact);
+      final RegExpMatch? number = RegExp(
+        r'^(?:\d{1,2}|零)$',
+      ).firstMatch(line.compact);
       if (number == null) {
         continue;
       }
-      final int value = int.parse(number.group(0)!);
+      final String token = number.group(0)!;
+      final int value = token == '零' ? 0 : int.parse(token);
       if (value > 99) {
         continue;
       }
@@ -371,10 +378,11 @@ class FormOcrParser {
         nearestDistance = distance;
       }
     }
-    if (nearest == null) {
+    if (nearest == null || nearestDistance > 180) {
       return null;
     }
-    return int.tryParse(nearest.compact);
+    final String token = nearest.compact;
+    return token == '零' ? 0 : int.tryParse(token);
   }
 
   List<String> _findNamesForAnchor(

@@ -72,6 +72,32 @@ class TaskFields {
   static const String defaultTaskType = '溢出行李安检';
   static const String defaultCheckResult = '未检查出锂电池设备（含锂电池设备）';
   static const String defaultBatteryDisposition = '已让旅客随身携带';
+  static const String pendingBaggageLabel = '件数待确认';
+  static const String noLuggageCheckResult = '未开包检查';
+
+  static const Map<String, String> airlineByFlightPrefix = <String, String>{
+    'CA': '中国国际航空',
+    'CZ': '中国南方航空',
+    'MU': '中国东方航空',
+    'FM': '上海航空',
+    'KN': '中国联合航空',
+    'HU': '海南航空',
+    'ZH': '深圳航空',
+    'MF': '厦门航空',
+    'SC': '山东航空',
+    '3U': '四川航空',
+    '9C': '春秋航空',
+    'HO': '吉祥航空',
+    'BK': '奥凯航空',
+    'JD': '首都航空',
+    'PN': '西部航空',
+    'EU': '成都航空',
+    'G5': '华夏航空',
+    'KY': '昆明航空',
+    'AQ': '九元航空',
+    'TV': '西藏航空',
+    'A6': '湖南航空',
+  };
 
   static const List<String> batteryPresets = <String>[
     '充电宝',
@@ -104,9 +130,34 @@ class TaskFields {
   final String batteryDisposition;
   final ServiceStaffMode serviceStaffMode;
 
+  bool get hasNoLuggage => baggageCount == 0;
+  bool get baggageCountPending => baggageCount == null;
+
+  static String normalizeFlightNo(String value) {
+    return value.replaceAll(RegExp(r'\s+'), '').trim().toUpperCase();
+  }
+
+  static bool isValidFlightNo(String value) {
+    return RegExp(r'^[A-Z0-9]{2}\d{3,4}$').hasMatch(normalizeFlightNo(value));
+  }
+
+  static String airlineFromFlightNo(String value) {
+    final String normalized = normalizeFlightNo(value);
+    if (!isValidFlightNo(normalized)) {
+      return '';
+    }
+    return airlineByFlightPrefix[normalized.substring(0, 2)] ?? '';
+  }
+
   bool get isNoGroundServiceAirline {
     final String normalized = airline.replaceAll(' ', '');
-    return normalized == '深圳航空' || normalized == '深航' || normalized == '南方航空' || normalized == '南航';
+    final String prefix = normalizeFlightNo(flightNo).padRight(2).substring(0, 2);
+    return normalized == '深圳航空' ||
+        normalized == '深航' ||
+        normalized == '南方航空' ||
+        normalized == '南航' ||
+        prefix == 'ZH' ||
+        prefix == 'CZ';
   }
 
   bool get includeServiceStaff {
@@ -132,10 +183,12 @@ class TaskFields {
   }
 
   factory TaskFields.fromVisionJson(Map<String, dynamic> json) {
+    final String flightNo = normalizeFlightNo(_asString(json['flightNo']));
+    final String derivedAirline = airlineFromFlightNo(flightNo);
     return TaskFields(
-      airline: _asString(json['airline']).trim(),
+      airline: derivedAirline.isEmpty ? _asString(json['airline']).trim() : derivedAirline,
       flightDate: normalizeFlightDate(_asString(json['flightDate'])),
-      flightNo: _asString(json['flightNo']).trim().toUpperCase(),
+      flightNo: flightNo,
       aircraftNo: normalizeAircraftNo(_asString(json['aircraftNo'])),
       gate: _asString(json['gate']).trim(),
       baggageCount: _nullableCount(json['baggageCount']),
@@ -151,10 +204,12 @@ class TaskFields {
     final String taskType = _asString(json['taskType']).trim();
     final String checkResult = _asString(json['checkResult']).trim();
     final String disposition = _asString(json['batteryDisposition']).trim();
+    final String flightNo = normalizeFlightNo(_asString(json['flightNo']));
+    final String derivedAirline = airlineFromFlightNo(flightNo);
     return TaskFields(
-      airline: _asString(json['airline']).trim(),
+      airline: derivedAirline.isEmpty ? _asString(json['airline']).trim() : derivedAirline,
       flightDate: normalizeFlightDate(_asString(json['flightDate'])),
-      flightNo: _asString(json['flightNo']).trim().toUpperCase(),
+      flightNo: flightNo,
       aircraftNo: normalizeAircraftNo(_asString(json['aircraftNo'])),
       gate: _asString(json['gate']).trim(),
       baggageCount: _nullableCount(json['baggageCount']),
@@ -215,7 +270,10 @@ class TaskFields {
     String? batteryDisposition,
     Object? serviceStaffMode = _notProvided,
   }) {
-    final String nextAirline = (airline ?? this.airline).trim();
+    final String nextFlightNo = normalizeFlightNo(flightNo ?? this.flightNo);
+    final String derivedAirline = airlineFromFlightNo(nextFlightNo);
+    final String nextAirline = (airline ?? (derivedAirline.isEmpty ? this.airline : derivedAirline))
+        .trim();
     final String nextTaskType = (taskType ?? this.taskType).trim();
     final String nextCheckResult = (checkResult ?? this.checkResult).trim();
     final String nextBoxNote = (boxNote ?? this.boxNote).trim();
@@ -228,7 +286,7 @@ class TaskFields {
     return TaskFields(
       airline: nextAirline,
       flightDate: normalizeFlightDate(flightDate ?? this.flightDate),
-      flightNo: (flightNo ?? this.flightNo).trim().toUpperCase(),
+      flightNo: nextFlightNo,
       aircraftNo: normalizeAircraftNo(aircraftNo ?? this.aircraftNo),
       gate: (gate ?? this.gate).trim(),
       baggageCount: identical(baggageCount, _notProvided)
@@ -319,6 +377,13 @@ class Task {
     );
     final String resolvedCheckResult = (checkResult ?? source.checkResult).trim();
     final String resolvedTaskType = (taskType ?? source.taskType).trim();
+    final String resolvedFlightNo = TaskFields.normalizeFlightNo(
+      flightNo ?? source.flightNo,
+    );
+    final String derivedAirline = TaskFields.airlineFromFlightNo(resolvedFlightNo);
+    final String resolvedAirline = derivedAirline.isEmpty
+        ? (airline ?? source.airline).trim()
+        : derivedAirline;
     final String resolvedPhotos = photosJson != null
         ? _normalizePhotosJson(photosJson)
         : _photosJsonForPath(photoPath);
@@ -338,9 +403,9 @@ class Task {
       startCheckTime: resolvedStart,
       leaveTime: resolvedLeave,
       endCheckTime: resolvedEnd,
-      airline: (airline ?? source.airline).trim(),
+      airline: resolvedAirline,
       flightDate: normalizeFlightDate(flightDate ?? source.flightDate),
-      flightNo: (flightNo ?? source.flightNo).trim().toUpperCase(),
+      flightNo: resolvedFlightNo,
       aircraftNo: normalizeAircraftNo(aircraftNo ?? source.aircraftNo),
       gate: (gate ?? source.gate).trim(),
       baggageCount: baggageCount ?? source.baggageCount,
@@ -999,6 +1064,9 @@ int? _nullableCount(Object? value) {
   if (value is String && value.trim().isEmpty) {
     return null;
   }
+  if (value is String && value.trim() == '零') {
+    return 0;
+  }
   final RegExpMatch? match = RegExp(
     r'^\s*(\d{1,3})',
   ).firstMatch(value.toString());
@@ -1011,7 +1079,7 @@ int? _nullableCount(Object? value) {
 
 int? _nullableColumnCount(Object? value) {
   final int? parsed = _nullableCount(value);
-  if (parsed == null || parsed == 0) {
+  if (parsed == null) {
     return null;
   }
   return parsed;

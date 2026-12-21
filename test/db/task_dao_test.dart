@@ -56,6 +56,22 @@ void main() {
     expect((await dao.getAuditLogs(task.id)).single.newValue, '568A');
   });
 
+  test('explicit zero baggage survives database round-trip', () async {
+    final Task task = Task(
+      id: 'zero-baggage',
+      status: '已撤岗',
+      notifyTime: DateTime(2026, 12, 15, 16, 26).millisecondsSinceEpoch,
+      arriveTime: DateTime(2026, 12, 15, 16, 30).millisecondsSinceEpoch,
+      leaveTime: DateTime(2026, 12, 15, 17, 3).millisecondsSinceEpoch,
+      fields: const TaskFields(baggageCount: 0),
+    );
+    await dao.upsert(task);
+    final Task? restored = await dao.getById(task.id);
+    expect(restored, isNotNull);
+    expect(restored!.baggageCount, 0);
+    expect(restored.fields.hasNoLuggage, isTrue);
+  });
+
   test('photos preserve kind and order', () async {
     final Task task = Task.create();
     await dao.upsert(task);

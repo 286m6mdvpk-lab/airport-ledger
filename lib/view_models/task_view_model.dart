@@ -514,8 +514,17 @@ class TaskViewModel extends ChangeNotifier {
 
   Future<bool> applyFields(TaskFields value) async {
     final Task current = _requireTask();
+    final TaskFields normalized = value.hasNoLuggage
+        ? value.copyWith(
+            boxNote: '',
+            batteryItems: const <BatteryItem>[],
+            checkResult: TaskFields.noLuggageCheckResult,
+          )
+        : value;
     final Task updated = current.copyWith(
-      fields: value,
+      fields: normalized,
+      startCheckTime: normalized.hasNoLuggage ? null : current.startCheckTime,
+      checkCompleteTime: current.checkCompleteTime,
       recognitionStatus: RecognitionStatus.recognized,
       recognitionError: null,
     );
@@ -748,7 +757,7 @@ class TaskViewModel extends ChangeNotifier {
       final Task latest = await _repository.getTask(before.id) ?? _task!;
       if (result.isRecognized) {
         final TaskFields recognized = result.fields;
-        final TaskFields merged = latest.fields.copyWith(
+        TaskFields merged = latest.fields.copyWith(
           airline: recognized.airline,
           flightDate: recognized.flightDate,
           flightNo: recognized.flightNo,
@@ -762,8 +771,16 @@ class TaskViewModel extends ChangeNotifier {
           remark: recognized.remark,
           serviceStaffMode: ServiceStaffMode.automatic,
         );
+        if (merged.hasNoLuggage) {
+          merged = merged.copyWith(
+            boxNote: '',
+            batteryItems: const <BatteryItem>[],
+            checkResult: TaskFields.noLuggageCheckResult,
+          );
+        }
         _task = latest.copyWith(
           fields: merged,
+          startCheckTime: merged.hasNoLuggage ? null : latest.startCheckTime,
           recognitionStatus: RecognitionStatus.recognized,
           recognitionError: null,
         );

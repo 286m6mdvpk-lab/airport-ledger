@@ -64,8 +64,8 @@ class VisionRecognition {
       flightNo: _asString(json['flightNo']).trim(),
       aircraftNo: _asString(json['aircraftNo']).trim(),
       gate: _asString(json['gate']).trim(),
-      baggageCount: _asInt(json['baggageCount']),
-      staffCount: _asInt(json['staffCount']),
+      baggageCount: _asNullableInt(json['baggageCount']),
+      staffCount: _asNullableInt(json['staffCount']),
       securityStaff: _asStringList(json['securityStaff']),
       groundStaff: _asString(json['groundStaff']).trim(),
       carrierRep: _asString(json['carrierRep']).trim(),
@@ -78,8 +78,8 @@ class VisionRecognition {
   final String flightNo;
   final String aircraftNo;
   final String gate;
-  final int baggageCount;
-  final int staffCount;
+  final int? baggageCount;
+  final int? staffCount;
   final List<String> securityStaff;
   final String groundStaff;
   final String carrierRep;
@@ -103,10 +103,12 @@ class VisionRecognition {
 
   /// Maps model JSON with the field rules defined by the airport-ledger skill.
   TaskFields toTaskFields() {
+    final String normalizedFlight = TaskFields.normalizeFlightNo(flightNo);
+    final String derivedAirline = TaskFields.airlineFromFlightNo(normalizedFlight);
     return TaskFields(
-      airline: airline.trim(),
+      airline: derivedAirline.isEmpty ? airline.trim() : derivedAirline,
       flightDate: normalizeFlightDate(flightDate),
-      flightNo: flightNo.trim().toUpperCase(),
+      flightNo: normalizedFlight,
       aircraftNo: normalizeAircraftNo(aircraftNo),
       gate: gate.trim(),
       baggageCount: baggageCount,
@@ -190,18 +192,18 @@ JSON 必须且只能包含以下 11 个字段：
   "flightNo": "航班号，大写",
   "aircraftNo": "机号，B- 开头，缺少横杠时补横杠",
   "gate": "登机口",
-  "baggageCount": 0,
-  "staffCount": 0,
+  "baggageCount": null,
+  "staffCount": null,
   "securityStaff": ["安检检查人"],
   "groundStaff": "服务方工作人员（地服代理），选填",
   "carrierRep": "承运方",
   "remark": "备注"
 }
 要求：
-1. baggageCount、staffCount 必须是 JSON 数字。
+1. baggageCount、staffCount 必须是 JSON 数字或 null；空白栏必须返回 null，只有签单明确写 0 或“零”时才返回 0。
 2. securityStaff 必须是字符串数组；多人时拆成多个数组元素。
 3. flightNo 转大写；aircraftNo 转大写并以 B- 开头。
-4. 看不清或签单中没有的字段使用空字符串、空数组或 0，禁止猜测。
+4. 看不清或签单中没有的字段使用空字符串、空数组或 null，禁止猜测，严禁把空白填成 0。
 ''';
 
   final http.Client _client;
@@ -419,7 +421,10 @@ String _asString(Object? value) {
   return value is String ? value : value.toString();
 }
 
-int _asInt(Object? value) {
+int? _asNullableInt(Object? value) {
+  if (value == null) {
+    return null;
+  }
   if (value is int) {
     return value;
   }
@@ -427,10 +432,17 @@ int _asInt(Object? value) {
     return value.toInt();
   }
   if (value is String) {
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    if (trimmed == '零') {
+      return 0;
+    }
     final RegExpMatch? match = RegExp(r'-?\d+').firstMatch(value);
-    return int.tryParse(match?.group(0) ?? '') ?? 0;
+    return int.tryParse(match?.group(0) ?? '');
   }
-  return 0;
+  return null;
 }
 
 List<String> _asStringList(Object? value) {

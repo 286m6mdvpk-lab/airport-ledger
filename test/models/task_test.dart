@@ -64,6 +64,54 @@ void main() {
       expect(changed.serviceStaffMode, ServiceStaffMode.automatic);
       expect(changed.includeServiceStaff, isTrue);
     });
+
+    test('flight prefixes derive airlines and keep service staff rules', () {
+      const List<(String, String)> cases = <(String, String)>[
+        ('3U 8888', '四川航空'),
+        ('9c1234', '春秋航空'),
+        ('G51234', '华夏航空'),
+        ('a6 1234', '湖南航空'),
+      ];
+      for (final (String input, String expected) in cases) {
+        final TaskFields fields = TaskFields.fromVisionJson(
+          <String, dynamic>{'flightNo': input},
+        );
+        expect(fields.flightNo, input.replaceAll(' ', '').toUpperCase());
+        expect(fields.airline, expected);
+        expect(TaskFields.isValidFlightNo(fields.flightNo), isTrue);
+      }
+      expect(
+        const TaskFields(flightNo: 'CZ3561').isNoGroundServiceAirline,
+        isTrue,
+      );
+      expect(
+        const TaskFields(flightNo: 'ZH9521').isNoGroundServiceAirline,
+        isTrue,
+      );
+      expect(
+        const TaskFields(flightNo: 'KY1234').isNoGroundServiceAirline,
+        isFalse,
+      );
+      expect(TaskFields.isValidFlightNo('C356'), isFalse);
+    });
+
+    test('blank count stays null while explicit zero stays zero', () {
+      final TaskFields blank = TaskFields.fromVisionJson(
+        <String, dynamic>{'baggageCount': ''},
+      );
+      final TaskFields zeroText = TaskFields.fromVisionJson(
+        <String, dynamic>{'baggageCount': '零'},
+      );
+      final TaskFields zero = TaskFields.fromVisionJson(
+        <String, dynamic>{'baggageCount': 0},
+      );
+      expect(blank.baggageCount, isNull);
+      expect(blank.baggageCountPending, isTrue);
+      expect(zeroText.baggageCount, 0);
+      expect(zeroText.hasNoLuggage, isTrue);
+      expect(zero.baggageCount, 0);
+      expect(zero.hasNoLuggage, isTrue);
+    });
   });
 
   test('LedgerTask JSON round-trip preserves all task data', () {

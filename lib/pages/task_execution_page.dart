@@ -718,8 +718,10 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
         <(String, int?, Future<String> Function(DateTime))>[
           ('通知', task.notifyTime, vm.setNotificationTime),
           ('到场', task.arriveTime, vm.setArrivalTime),
-          ('开始', task.startCheckTime, vm.setStartCheckTime),
-          ('完毕', task.checkCompleteTime, vm.setCheckCompleteTime),
+          if (!task.fields.hasNoLuggage) ...<(String, int?, Future<String> Function(DateTime))>[
+            ('开始', task.startCheckTime, vm.setStartCheckTime),
+            ('完毕', task.checkCompleteTime, vm.setCheckCompleteTime),
+          ],
           ('撤岗', task.leaveTime, vm.setWithdrawalTime),
         ];
     return Row(
@@ -768,6 +770,7 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
   }
 
   Widget _middleScroll(Task task) {
+    final AppThemeSpec spec = AppThemeScope.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 30),
       children: <Widget>[
@@ -843,33 +846,43 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
           ),
         ),
         const SizedBox(height: 10),
-        _card(
-          title: '箱数备注',
-          trailing: TextButton(
-            onPressed: () => _editBoxNote(task),
-            child: const Text('自定义'),
+        if (task.fields.hasNoLuggage)
+          _card(
+            title: '无行李分支',
+            child: Text(
+              '签单明确为 0 件，按“未开包检查”生成台账，不记录开始/完毕时间、箱数备注和锂电池结果。',
+              style: TextStyle(color: spec.muted, height: 1.5),
+            ),
+          )
+        else ...<Widget>[
+          _card(
+            title: '箱数备注',
+            trailing: TextButton(
+              onPressed: () => _editBoxNote(task),
+              child: const Text('自定义'),
+            ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children:
+                  <String>[
+                        '',
+                        '（其中一件婴儿车）',
+                        '（其中一件轮椅）',
+                      ]
+                      .map((String note) {
+                        return ChoiceChip(
+                          label: Text(note.isEmpty ? '无备注' : note),
+                          selected: task.boxNote == note,
+                          onSelected: (_) => vm.setBoxNote(note),
+                        );
+                      })
+                      .toList(growable: false),
+            ),
           ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children:
-                <String>[
-                      '',
-                      '（其中一件婴儿车）',
-                      '（其中一件轮椅）',
-                    ]
-                    .map((String note) {
-                      return ChoiceChip(
-                        label: Text(note.isEmpty ? '无备注' : note),
-                        selected: task.boxNote == note,
-                        onSelected: (_) => vm.setBoxNote(note),
-                      );
-                    })
-                    .toList(growable: false),
-          ),
-        ),
-        const SizedBox(height: 10),
-        _batteryCard(task),
+          const SizedBox(height: 10),
+          _batteryCard(task),
+        ],
         const SizedBox(height: 10),
         _photosCard(task),
       ],
@@ -973,11 +986,22 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
       ('航班日期', fields.flightDate),
       ('航班号', fields.flightNo),
       ('机号', fields.aircraftNo),
-      ('开箱件数', fields.baggageCount?.toString() ?? ''),
+      (
+        '开箱件数',
+        fields.baggageCount == null
+            ? TaskFields.pendingBaggageLabel
+            : fields.baggageCount == 0
+            ? '0（未开包检查）'
+            : fields.baggageCount!.toString(),
+      ),
       ('保障人数', fields.staffCount?.toString() ?? ''),
       ('检查人', fields.securityStaff.join('、')),
       ('承运方', fields.carrierRep),
       ('服务方', fields.groundStaff),
+      (
+        '检查结果',
+        fields.hasNoLuggage ? TaskFields.noLuggageCheckResult : fields.batteryInspectionSentence,
+      ),
       ('备注', fields.remark),
     ];
     return Wrap(
@@ -987,6 +1011,8 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
           .map(((String, String) item) {
             final bool warning =
                 item.$2.isEmpty ||
+                (item.$1 == '开箱件数' && fields.baggageCountPending) ||
+                (item.$1 == '航班号' && item.$2.isNotEmpty && !TaskFields.isValidFlightNo(item.$2)) ||
                 (item.$1 == '服务方' &&
                     fields.securityStaff.join('、') == fields.groundStaff &&
                     fields.groundStaff.isNotEmpty);
@@ -1260,6 +1286,7 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
 
   Widget _bottomActions() {
     final AppThemeSpec spec = AppThemeScope.of(context);
+    final bool noLuggage = vm.task?.fields.hasNoLuggage ?? false;
     return Material(
       elevation: 4,
       color: spec.surface,
@@ -1267,24 +1294,26 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
         child: Row(
           children: <Widget>[
-            Expanded(
-              child: _BottomAction(
-                label: '行李拍照',
-                icon: Icons.luggage_outlined,
-                onTap: (vm.pickingPhoto || vm.recognizing)
-                    ? null
-                    : () => _choosePhoto(vm.pickLuggagePhoto),
+            if (!noLuggage)
+              Expanded(
+                child: _BottomAction(
+                  label: '行李拍照',
+                  icon: Icons.luggage_outlined,
+                  onTap: (vm.pickingPhoto || vm.recognizing)
+                      ? null
+                      : () => _choosePhoto(vm.pickLuggagePhoto),
+                ),
               ),
-            ),
-            Expanded(
-              child: _BottomAction(
-                label: '锂电池拍照',
-                icon: Icons.battery_charging_full,
-                onTap: (vm.pickingPhoto || vm.recognizing)
-                    ? null
-                    : () => _choosePhoto(vm.pickBatteryPhoto, battery: true),
+            if (!noLuggage)
+              Expanded(
+                child: _BottomAction(
+                  label: '锂电池拍照',
+                  icon: Icons.battery_charging_full,
+                  onTap: (vm.pickingPhoto || vm.recognizing)
+                      ? null
+                      : () => _choosePhoto(vm.pickBatteryPhoto, battery: true),
+                ),
               ),
-            ),
             Expanded(
               child: _BottomAction(
                 label: '查看台账',

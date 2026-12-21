@@ -49,14 +49,19 @@ class LedgerBuilder {
     if (task.arrivedAtMillis == null) {
       errors.add('缺少到场时间');
     }
-    if (task.startCheckAtMillis == null) {
-      errors.add('缺少开始检查时间');
-    }
-    if (task.checkCompleteAtMillis == null) {
-      errors.add('缺少检查完毕时间');
-    }
     if (task.withdrawAtMillis == null) {
       errors.add('缺少撤岗时间');
+    }
+    final int? baggageCount = task.fields.baggageCount;
+    if (baggageCount == null) {
+      errors.add('开箱件数待确认');
+    } else if (baggageCount > 0) {
+      if (task.startCheckAtMillis == null) {
+        errors.add('缺少开始检查时间');
+      }
+      if (task.checkCompleteAtMillis == null) {
+        errors.add('缺少检查完毕时间');
+      }
     }
 
     final int? notified = task.notifiedAtMillis;
@@ -67,13 +72,25 @@ class LedgerBuilder {
     if (notified != null && arrived != null && arrived < notified) {
       errors.add('到场时间不能早于通知时间');
     }
-    if (arrived != null && start != null && start < arrived) {
+    if (baggageCount != null &&
+        baggageCount > 0 &&
+        arrived != null &&
+        start != null &&
+        start < arrived) {
       errors.add('开始检查时间不能早于到场时间');
     }
-    if (start != null && complete != null && complete < start) {
+    if (baggageCount != null &&
+        baggageCount > 0 &&
+        start != null &&
+        complete != null &&
+        complete < start) {
       errors.add('检查完毕时间不能早于开始检查时间');
     }
-    if (complete != null && withdraw != null && withdraw < complete) {
+    if (baggageCount != null &&
+        baggageCount > 0 &&
+        complete != null &&
+        withdraw != null &&
+        withdraw < complete) {
       errors.add('撤岗时间不能早于检查完毕时间');
     }
     return LedgerValidationResult(List<String>.unmodifiable(errors));
@@ -121,16 +138,19 @@ class LedgerBuilder {
         ? TaskFields.defaultCheckResult
         : fields.checkResult.trim();
     final String inspectors = fields.securityStaff.join('、');
-
-    final String firstLine =
+    final String notificationAndArrival =
         '${businessDate.year}年${businessDate.month}月${businessDate.day}日'
         '${timeOrPlaceholder(task.notifiedAtMillis)}时接调度通知，'
         '前往$gate登机口进行$taskType，'
-        '${timeOrPlaceholder(task.arrivedAtMillis)}时到达现场。'
-        '${timeOrPlaceholder(task.startCheckAtMillis)}时开始检查，'
-        '共检查开箱$baggageCount件$boxNote，$checkResult，'
-        '${timeOrPlaceholder(task.checkCompleteAtMillis)}时开箱检查完毕，'
-        '${timeOrPlaceholder(task.withdrawAtMillis)}时撤岗。';
+        '${timeOrPlaceholder(task.arrivedAtMillis)}时到达现场。';
+    final String firstLine = fields.baggageCount == 0
+        ? '$notificationAndArrival'
+              '未开包检查，${timeOrPlaceholder(task.withdrawAtMillis)}时撤岗。'
+        : '$notificationAndArrival'
+              '${timeOrPlaceholder(task.startCheckAtMillis)}时开始检查，'
+              '共检查开箱$baggageCount件$boxNote，$checkResult，'
+              '${timeOrPlaceholder(task.checkCompleteAtMillis)}时开箱检查完毕，'
+              '${timeOrPlaceholder(task.withdrawAtMillis)}时撤岗。';
 
     final List<String> lines = <String>[
       firstLine,

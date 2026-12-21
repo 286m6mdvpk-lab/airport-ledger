@@ -182,17 +182,11 @@ class _PdfExportPageState extends State<PdfExportPage> {
       return;
     }
     final List<Task> tasks = _tasksInRange();
-    final List<TaskPhoto> allPhotos = _photos.values
-        .expand((List<TaskPhoto> value) => value)
+    final List<Task> selectedTasks = tasks
+        .where((Task task) => _selectedTaskIds.contains(task.id))
         .toList(growable: false);
-    final List<TaskPhoto> chosen = PdfPagePlanner.selectSignPhotos(
-      tasks: tasks,
-      photos: allPhotos,
-      selectedTaskIds: _selectedTaskIds,
-      excludedPhotoIds: _excludedPhotoIds,
-    );
-    if (chosen.isEmpty) {
-      TopToast.show(context, '没有可导出的签单照片', error: true);
+    if (selectedTasks.isEmpty) {
+      TopToast.show(context, '请至少勾选一份任务', error: true);
       return;
     }
     final RenderBox? box = context.findRenderObject() as RenderBox?;
@@ -201,8 +195,8 @@ class _PdfExportPageState extends State<PdfExportPage> {
         : null;
     setState(() => _exporting = true);
     try {
-      final bytes = await widget.pdfService.buildPdfBytes(
-        chosen.map((TaskPhoto photo) => photo.path).toList(growable: false),
+      final bytes = await widget.pdfService.buildStructuredPdfBytes(
+        selectedTasks,
       );
       final Directory temp = await getTemporaryDirectory();
       final File file = await widget.pdfService.writePdf(
@@ -215,7 +209,7 @@ class _PdfExportPageState extends State<PdfExportPage> {
       );
       SoundEffectService.instance.playUnawaited(UiSoundEffect.pdfDone);
       if (mounted) {
-        TopToast.show(context, 'PDF 已生成，共 ${chosen.length} 页');
+        TopToast.show(context, '结构化 PDF 已生成，共 ${selectedTasks.length} 页');
       }
     } catch (error) {
       if (mounted) {
@@ -263,7 +257,7 @@ class _PdfExportPageState extends State<PdfExportPage> {
                       ),
                     ),
                     Text(
-                      '${_selectedTaskIds.length}/${tasks.length} 单',
+                      '${_selectedTaskIds.length}/${tasks.length} 单 · 结构化表格',
                       style: TextStyle(
                         color: pdfText,
                         fontWeight: FontWeight.w700,
@@ -405,21 +399,9 @@ class _PdfExportPageState extends State<PdfExportPage> {
             ),
             if (chosen != null)
               IconButton(
-                tooltip: _excludedPhotoIds.contains(chosen.id) ? '恢复本次导出' : '本次不导出',
-                onPressed: () {
-                  setState(() {
-                    if (_excludedPhotoIds.contains(chosen.id)) {
-                      _excludedPhotoIds.remove(chosen.id);
-                    } else {
-                      _excludedPhotoIds.add(chosen.id);
-                    }
-                  });
-                },
-                icon: Icon(
-                  _excludedPhotoIds.contains(chosen.id)
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                ),
+                tooltip: '查看 PDF 结构化预览',
+                onPressed: () => _showStructuredPreview(task),
+                icon: const Icon(Icons.table_chart_outlined),
               ),
             PopupMenuButton<String>(
               onSelected: (String action) {
@@ -452,5 +434,75 @@ class _PdfExportPageState extends State<PdfExportPage> {
   String _dateText(DateTime value) {
     return '${value.year}.${value.month.toString().padLeft(2, '0')}.'
         '${value.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _showStructuredPreview(Task task) async {
+    final TaskFields fields = task.fields;
+    final String count = fields.baggageCount == null
+        ? TaskFields.pendingBaggageLabel
+        : fields.baggageCount == 0
+        ? '0（未开包检查）'
+        : '${fields.baggageCount} 件';
+    final List<(String, String)> rows = <(String, String)>[
+      ('机位 / 登机口', task.displayGate),
+      ('航班号', task.displayFlight),
+      ('航空公司', fields.airline),
+      ('机号', fields.aircraftNo),
+      ('航班日期', fields.flightDate),
+      ('任务类型', fields.taskType),
+      ('开箱件数', count),
+      (
+        '检查结果',
+        fields.hasNoLuggage ? TaskFields.noLuggageCheckResult : fields.batteryInspectionSentence,
+      ),
+      ('检查人', fields.securityStaff.join('、')),
+      ('承运方', fields.carrierRep),
+      if (fields.includeServiceStaff) ('服务方', fields.groundStaff),
+    ];
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text('PDF 结构化预览 · ${task.displayGate}'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Table(
+                border: TableBorder.all(color: Theme.of(context).dividerColor),
+                columnWidths: const <int, TableColumnWidth>{
+                  0: FixedColumnWidth(110),
+                  1: FlexColumnWidth(),
+                },
+                children: rows
+                    .map(
+                      ((String, String) row) => TableRow(
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(
+                              row.$1,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Text(row.$2.trim().isEmpty ? '—' : row.$2),
+                          ),
+                        ],
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('关闭'),
+            ),
+          ],
+        );
+      },
+    );
   }
 }

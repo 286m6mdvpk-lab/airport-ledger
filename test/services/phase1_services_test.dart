@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('photo compression uses category-specific longest-side profiles', () {
     final img.Image source = img.Image(width: 3000, height: 1500);
     img.fill(source, color: img.ColorRgb8(180, 200, 220));
@@ -93,5 +94,45 @@ void main() {
 
     expect(signature, '%PDF');
     expect(pageObjects, 2);
+  });
+
+  test('structured PDF uses task fields instead of embedded photos', () async {
+    Task task(String id, String flightNo, int baggageCount) {
+      return Task(
+        id: id,
+        notifyTime: DateTime(2026, 12, 19, 12, 13).millisecondsSinceEpoch,
+        arriveTime: DateTime(2026, 12, 19, 12, 18).millisecondsSinceEpoch,
+        startCheckTime: DateTime(2026, 12, 19, 12, 22).millisecondsSinceEpoch,
+        checkCompleteTime: DateTime(
+          2026,
+          12,
+          19,
+          12,
+          47,
+        ).millisecondsSinceEpoch,
+        leaveTime: DateTime(2026, 12, 19, 12, 48).millisecondsSinceEpoch,
+        fields: TaskFields(
+          airline: '中国南方航空',
+          flightNo: flightNo,
+          aircraftNo: 'B-32GE',
+          gate: '568A',
+          baggageCount: baggageCount,
+          securityStaff: const <String>['黄冠智', '王旭'],
+          carrierRep: '邱婷',
+        ),
+      );
+    }
+
+    final Uint8List pdf = await const PdfExportService().buildStructuredPdfBytes(<Task>[
+      task('one', 'CZ3561', 7),
+      task('zero', 'CZ3562', 0),
+    ]);
+    final String raw = String.fromCharCodes(pdf);
+    expect(String.fromCharCodes(pdf.take(4)), '%PDF');
+    expect(
+      RegExp(r'/Type\s*/Page(?!s)').allMatches(raw).length,
+      2,
+    );
+    expect(raw, isNot(contains('/Subtype /Image')));
   });
 }

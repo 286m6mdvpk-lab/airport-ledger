@@ -114,7 +114,7 @@ void main() {
 
     expect(result.isRecognized, isTrue);
     expect(result.provider, 'offline');
-    expect(result.fields.airline, '南方航空');
+    expect(result.fields.airline, '中国南方航空');
     expect(result.fields.flightDate, '2026.12.07');
     expect(result.fields.flightNo, 'CZ8985');
     expect(result.fields.aircraftNo, 'B-32FX');
