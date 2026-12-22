@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 from difflib import SequenceMatcher
@@ -15,6 +16,10 @@ OUTPUT_DIR = ROOT / "training" / "output"
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--predictions", type=Path, default=PREDICTIONS)
+    parser.add_argument("--prefix", default="prototype")
+    args = parser.parse_args()
     expected: dict[str, str] = {}
     for line in TEST_LIST.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -23,7 +28,7 @@ def main() -> None:
         expected[Path(path).name] = text
 
     predicted: dict[str, tuple[str, float]] = {}
-    for line in PREDICTIONS.read_text(encoding="gb18030").splitlines():
+    for line in args.predictions.read_text(encoding="gb18030").splitlines():
         if not line.strip():
             continue
         parts = line.split("\t")
@@ -68,11 +73,11 @@ def main() -> None:
         "deployable": False,
         "reason": "held-out exact accuracy is below the required threshold",
     }
-    (OUTPUT_DIR / "prototype_test_summary.json").write_text(
+    (OUTPUT_DIR / f"{args.prefix}_test_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    with (OUTPUT_DIR / "prototype_test_comparison.csv").open(
+    with (OUTPUT_DIR / f"{args.prefix}_test_comparison.csv").open(
         "w", encoding="utf-8-sig", newline=""
     ) as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))

@@ -76,6 +76,22 @@ python tool/verify_labels_from_group_ledgers.py
 这说明微调让字符相似度有所提升，但整串准确率仍远低于上线门槛。原型只保存在 `training/output/prototype_ppocrv5_rec/`，不得覆盖 `assets/models/`。逐行对比见
 `training/output/prototype_test_comparison.csv`。
 
+### 全台账合成扩充版
+
+为避免大量群台账闲置，从 78 条未进入独立测试的台账合成 1644 条文字行；真实训练行重复加权 8 次，组合训练集共 2252 行。验证集和独立测试集仍只使用真实签单。
+
+在 RTX 4060 上完成 3 个 epoch、batch=8：
+
+- 验证集整串准确率：15%
+- 验证集字符编辑相似度：0.3861
+- 独立测试官方整串准确率：9.09%
+- 独立测试官方字符编辑相似度：37.27%
+- 逐行对比：23 行中 2 行完全正确，平均相似度 43.21%
+- 仍未达到上线门槛，不得替换 `assets/models/`
+
+资源位于 `training/output/prototype_ledger_augmented/`、`training/output/prototype_ledger_augmented_export/` 和
+`training/output/prototype_ledger_augmented_test_comparison.csv`。
+
 ## 微调
 
 使用 PaddleOCR 官方 PP-OCRv5 Mobile 识别配置作为基础，不从头训练：
