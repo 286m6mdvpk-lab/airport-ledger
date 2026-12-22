@@ -174,6 +174,8 @@ def main() -> None:
     ]
     rng = random.Random(SEED)
     synthetic_lines: list[str] = []
+    synthetic_key_lines: list[str] = []
+    synthetic_other_lines: list[str] = []
     field_counts: dict[str, int] = {}
     for record_index, record in enumerate(records):
         for field, caption in field_captions(record).items():
@@ -188,7 +190,18 @@ def main() -> None:
                 ).hexdigest()[:12]
                 name = f"syn_{digest}_{variant}.jpg"
                 image.save(OUTPUT / name, quality=88)
-                synthetic_lines.append(f"synthetic_train/{name}\t{caption}")
+                line = f"synthetic_train/{name}\t{caption}"
+                synthetic_lines.append(line)
+                if field in {
+                    "flightDate",
+                    "flightNo",
+                    "aircraftNo",
+                    "gate",
+                    "baggageCount",
+                }:
+                    synthetic_key_lines.append(line)
+                else:
+                    synthetic_other_lines.append(line)
                 field_counts[field] = field_counts.get(field, 0) + 1
 
     real_train = [
@@ -203,12 +216,41 @@ def main() -> None:
         "\n".join(combined) + "\n",
         encoding="utf-8",
     )
+    key_fields = {
+        "flightDate",
+        "flightNo",
+        "aircraftNo",
+        "gate",
+        "baggageCount",
+    }
+
+    def field_name(line: str) -> str:
+        image_name = line.split("\t", 1)[0]
+        return image_name.rsplit("__", 1)[-1].removesuffix(".jpg")
+
+    real_key = [line for line in real_train if field_name(line) in key_fields]
+    real_other = [line for line in real_train if field_name(line) not in key_fields]
+    key_focused = (
+        real_key * 12
+        + real_other * 2
+        + synthetic_key_lines * 2
+        + synthetic_other_lines
+    )
+    (DATASET / "train_list_keyfocus.txt").write_text(
+        "\n".join(key_focused) + "\n",
+        encoding="utf-8",
+    )
     report = {
         "real_train_rows": len(real_train),
         "real_train_repeat": real_weight,
         "real_train_weighted_rows": len(weighted_real),
         "synthetic_rows": len(synthetic_lines),
         "combined_train_rows": len(combined),
+        "keyfocus_train_rows": len(key_focused),
+        "keyfocus_real_key_rows": len(real_key) * 12,
+        "keyfocus_real_other_rows": len(real_other) * 2,
+        "keyfocus_synthetic_key_rows": len(synthetic_key_lines) * 2,
+        "keyfocus_synthetic_other_rows": len(synthetic_other_lines),
         "source_ledgers": len(records),
         "excluded_held_out_ledgers": len(test_identities),
         "synthetic_fields": field_counts,

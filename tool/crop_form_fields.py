@@ -79,13 +79,16 @@ def locate_table(image: np.ndarray) -> np.ndarray | None:
 
 
 FIELDS = {
-    "flightNo": (0.36, 0.19, 0.52, 0.37),
-    "aircraftNo": (0.51, 0.19, 0.66, 0.37),
-    "gate": (0.65, 0.19, 0.78, 0.37),
-    "baggageCount": (0.77, 0.19, 0.89, 0.37),
-    "staffCount": (0.89, 0.19, 1.00, 0.37),
-    "flightDate": (0.23, 0.19, 0.38, 0.37),
-    "airline": (0.00, 0.19, 0.24, 0.37),
+    # The handwritten top-row cells end well above the first signature row.
+    # Tight boxes prevent adjacent cells and signature strokes from becoming
+    # recognition-label noise.
+    "flightNo": (0.35, 0.185, 0.515, 0.315),
+    "aircraftNo": (0.505, 0.185, 0.665, 0.315),
+    "gate": (0.655, 0.185, 0.785, 0.315),
+    "baggageCount": (0.775, 0.185, 0.895, 0.315),
+    "staffCount": (0.885, 0.185, 1.00, 0.315),
+    "flightDate": (0.225, 0.185, 0.365, 0.315),
+    "airline": (0.00, 0.185, 0.235, 0.315),
     "securityStaff": (0.22, 0.42, 0.47, 0.78),
     "groundStaff": (0.47, 0.42, 0.70, 0.78),
     "carrierRep": (0.22, 0.78, 0.62, 1.00),

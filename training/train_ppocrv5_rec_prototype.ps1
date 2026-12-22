@@ -2,14 +2,16 @@ param(
     [int]$Epochs = 6,
     [string]$PaddleOCRDir = 'D:\tools\PaddleOCR',
     [string]$PretrainedModel = 'D:\models\PP-OCRv5_mobile_rec_pretrained.pdparams',
-    [string]$OutputName = 'prototype_ppocrv5_rec'
+    [string]$OutputName = 'prototype_ppocrv5_rec',
+    [string]$ResumeCheckpoint = '',
+    [string]$TrainListName = 'train_list_combined.txt'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv-gpu\Scripts\python.exe'
 $dataDir = Join-Path $root 'dataset\form_ocr\ppocr_rec'
-$trainList = Join-Path $dataDir 'train_list_combined.txt'
+$trainList = Join-Path $dataDir $TrainListName
 $valList = Join-Path $dataDir 'val_list.txt'
 $saveDir = Join-Path $root "training\output\$OutputName"
 $config = Join-Path $PaddleOCRDir 'configs\rec\PP-OCRv5\PP-OCRv5_mobile_rec.yml'
@@ -20,7 +22,12 @@ if (-not (Test-Path -LiteralPath $trainList)) { throw "缺少训练列表：$tra
 if (-not (Test-Path -LiteralPath $valList)) { throw "缺少验证列表：$valList" }
 if (-not (Test-Path -LiteralPath $config)) { throw "缺少 PP-OCRv5 配置：$config" }
 if (-not (Test-Path -LiteralPath $dict)) { throw "缺少 PP-OCRv5 字典：$dict" }
-if (-not (Test-Path -LiteralPath $PretrainedModel)) { throw "缺少预训练模型：$PretrainedModel" }
+if (-not $ResumeCheckpoint -and -not (Test-Path -LiteralPath $PretrainedModel)) {
+    throw "缺少预训练模型：$PretrainedModel"
+}
+if ($ResumeCheckpoint -and -not (Test-Path -LiteralPath "$ResumeCheckpoint.pdparams")) {
+    throw "缺少恢复检查点：$ResumeCheckpoint.pdparams"
+}
 
 $trainCount = @(Get-Content -LiteralPath $trainList -Encoding UTF8 | Where-Object { $_.Trim() }).Count
 $valCount = @(Get-Content -LiteralPath $valList -Encoding UTF8 | Where-Object { $_.Trim() }).Count
@@ -31,6 +38,7 @@ if ($trainCount -lt 40 -or $valCount -lt 10) {
 $forwardData = $dataDir.Replace('\', '/')
 $forwardSave = $saveDir.Replace('\', '/')
 $forwardModel = $PretrainedModel.Replace('\', '/')
+$forwardResume = $ResumeCheckpoint.Replace('\', '/')
 $forwardDict = $dict.Replace('\', '/')
 $forwardTrain = $trainList.Replace('\', '/')
 $forwardVal = $valList.Replace('\', '/')
@@ -38,7 +46,6 @@ $forwardVal = $valList.Replace('\', '/')
 New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
 $env:PYTHONPATH = $PaddleOCRDir
 $overrides = @(
-    "Global.pretrained_model=$forwardModel",
     "Global.save_model_dir=$forwardSave",
     "Global.epoch_num=$Epochs",
     "Global.use_gpu=True",
@@ -62,6 +69,11 @@ $overrides = @(
     "Eval.loader.batch_size_per_card=4",
     "Eval.loader.num_workers=0"
 )
+if ($ResumeCheckpoint) {
+    $overrides += "Global.checkpoints=$forwardResume"
+} else {
+    $overrides += "Global.pretrained_model=$forwardModel"
+}
 Push-Location $PaddleOCRDir
 try {
     & $python 'tools\train.py' `

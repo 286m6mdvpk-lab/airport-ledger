@@ -92,6 +92,23 @@ python tool/verify_labels_from_group_ledgers.py
 资源位于 `training/output/prototype_ledger_augmented/`、`training/output/prototype_ledger_augmented_export/` 和
 `training/output/prototype_ledger_augmented_test_comparison.csv`。
 
+### 收紧字段裁剪后的结果
+
+将顶行字段裁剪框收紧、避免相邻格和签字区混入后，从扩充版检查点继续训练至总计 15 轮：
+
+- 验证集整串准确率：30%
+- 验证集字符编辑相似度：0.5458
+- 独立测试整串准确率：18.18%
+- 独立测试字符编辑相似度：55.63%
+- 航班号：1/3 完全正确，字符相似度 83.2%
+- 机号：0/3 完全正确，字符相似度 60.2%
+- 登机口：1/3 完全正确，字符相似度 75.0%
+- 日期：0/3 完全正确，字符相似度 84.2%
+- 件数：1/3 完全正确，字符相似度 50.0%
+
+关键字段严格整串准确率仍未达到 50%，禁止替换 `assets/models/`。对应结果位于
+`training/output/prototype_cropfix_test_comparison.csv`。
+
 ## 微调
 
 使用 PaddleOCR 官方 PP-OCRv5 Mobile 识别配置作为基础，不从头训练：
