@@ -59,6 +59,7 @@ app.*.map.json
 
 # Private training data and signing material
 /dataset/
+/training/output/
 *.p8
 *.p12
 *.mobileprovision

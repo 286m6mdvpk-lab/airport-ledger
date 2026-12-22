@@ -53,8 +53,28 @@ python tool/verify_labels_from_group_ledgers.py
 ## 建议环境
 
 - Windows + NVIDIA RTX 4060 Laptop GPU。
-- CUDA 驱动已安装，但还需要安装 CUDA 版 PaddlePaddle 和 PaddleOCR。
+- 已建立 `.venv-gpu`：Python 3.12.16、PaddlePaddle GPU 3.2.2 CUDA 12.6。
+- 已准备 `D:\tools\PaddleOCR` 和 `D:\models\PP-OCRv5_mobile_rec_pretrained.pdparams`。
 - 训练前先运行小样本过拟合与 20–30 张留出测试集检查。
+
+## 小样本原型训练结果
+
+当前 17 张已核对签单生成 120 个字段行样本：
+
+- 训练：76 行
+- 验证：21 行
+- 独立测试：23 行
+
+使用 PP-OCRv5 Mobile 预训练模型在 RTX 4060 上完成 20 个 epoch、batch=2：
+
+- 验证集最高整串准确率：10%
+- 验证集字符编辑相似度：0.3511
+- 独立测试整串准确率：4.55%
+- 独立测试字符编辑相似度：29.17%
+- 未微调基线测试编辑相似度：18.90%
+
+这说明微调让字符相似度有所提升，但整串准确率仍远低于上线门槛。原型只保存在 `training/output/prototype_ppocrv5_rec/`，不得覆盖 `assets/models/`。逐行对比见
+`training/output/prototype_test_comparison.csv`。
 
 ## 微调
 
