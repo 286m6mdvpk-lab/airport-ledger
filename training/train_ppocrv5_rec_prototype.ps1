@@ -4,7 +4,11 @@ param(
     [string]$PretrainedModel = 'D:\models\PP-OCRv5_mobile_rec_pretrained.pdparams',
     [string]$OutputName = 'prototype_ppocrv5_rec',
     [string]$ResumeCheckpoint = '',
-    [string]$TrainListName = 'train_list_combined.txt'
+    [string]$TrainListName = 'train_list_combined.txt',
+    [double]$LearningRate = 0.0005,
+    [int]$WarmupEpochs = 1,
+    [int]$BatchSize = 8,
+    [int]$EvalBatchSize = 4
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +46,10 @@ $forwardResume = $ResumeCheckpoint.Replace('\', '/')
 $forwardDict = $dict.Replace('\', '/')
 $forwardTrain = $trainList.Replace('\', '/')
 $forwardVal = $valList.Replace('\', '/')
+$learningRateText = ([double]$LearningRate).ToString(
+    '0.##########',
+    [System.Globalization.CultureInfo]::InvariantCulture
+)
 
 New-Item -ItemType Directory -Force -Path $saveDir | Out-Null
 $env:PYTHONPATH = $PaddleOCRDir
@@ -55,18 +63,18 @@ $overrides = @(
     "Global.print_batch_step=5",
     "Global.character_dict_path=$forwardDict",
     "Global.use_visualdl=False",
-    "Optimizer.lr.learning_rate=0.0005",
-    "Optimizer.lr.warmup_epoch=1",
+    "Optimizer.lr.learning_rate=$learningRateText",
+    "Optimizer.lr.warmup_epoch=$WarmupEpochs",
     "Train.dataset.data_dir=$forwardData",
     "Train.dataset.label_file_list=[$forwardTrain]",
-    "Train.loader.batch_size_per_card=8",
+    "Train.loader.batch_size_per_card=$BatchSize",
     "Train.loader.num_workers=0",
     "Train.loader.drop_last=False",
-    "Train.sampler.first_bs=8",
+    "Train.sampler.first_bs=$BatchSize",
     "Train.sampler.fix_bs=True",
     "Eval.dataset.data_dir=$forwardData",
     "Eval.dataset.label_file_list=[$forwardVal]",
-    "Eval.loader.batch_size_per_card=4",
+    "Eval.loader.batch_size_per_card=$EvalBatchSize",
     "Eval.loader.num_workers=0"
 )
 if ($ResumeCheckpoint) {
