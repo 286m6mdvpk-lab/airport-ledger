@@ -5,10 +5,13 @@ param(
     [string]$OutputName = 'prototype_ppocrv5_rec',
     [string]$ResumeCheckpoint = '',
     [string]$TrainListName = 'train_list_combined.txt',
+    [string]$ValListName = 'val_list.txt',
     [double]$LearningRate = 0.0005,
     [int]$WarmupEpochs = 1,
     [int]$BatchSize = 8,
-    [int]$EvalBatchSize = 4
+    [int]$EvalBatchSize = 4,
+    [int]$MinTrainRows = 40,
+    [int]$MinValRows = 10
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +19,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv-gpu\Scripts\python.exe'
 $dataDir = Join-Path $root 'dataset\form_ocr\ppocr_rec'
 $trainList = Join-Path $dataDir $TrainListName
-$valList = Join-Path $dataDir 'val_list.txt'
+$valList = Join-Path $dataDir $ValListName
 $saveDir = Join-Path $root "training\output\$OutputName"
 $config = Join-Path $PaddleOCRDir 'configs\rec\PP-OCRv5\PP-OCRv5_mobile_rec.yml'
 $dict = Join-Path $PaddleOCRDir 'ppocr\utils\dict\ppocrv5_dict.txt'
@@ -35,7 +38,7 @@ if ($ResumeCheckpoint -and -not (Test-Path -LiteralPath "$ResumeCheckpoint.pdpar
 
 $trainCount = @(Get-Content -LiteralPath $trainList -Encoding UTF8 | Where-Object { $_.Trim() }).Count
 $valCount = @(Get-Content -LiteralPath $valList -Encoding UTF8 | Where-Object { $_.Trim() }).Count
-if ($trainCount -lt 40 -or $valCount -lt 10) {
+if ($trainCount -lt $MinTrainRows -or $valCount -lt $MinValRows) {
     throw "原型训练行样本不足：train=$trainCount, val=$valCount"
 }
 

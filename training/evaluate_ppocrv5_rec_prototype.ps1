@@ -1,13 +1,14 @@
 param(
     [string]$PaddleOCRDir = 'D:\tools\PaddleOCR',
-    [string]$Checkpoint = 'D:\ppt\airport_ledger\training\output\prototype_ppocrv5_rec\best_accuracy'
+    [string]$Checkpoint = 'D:\ppt\airport_ledger\training\output\prototype_ppocrv5_rec\best_accuracy',
+    [string]$TestListName = 'test_list.txt'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv-gpu\Scripts\python.exe'
 $dataDir = Join-Path $root 'dataset\form_ocr\ppocr_rec'
-$testList = Join-Path $dataDir 'test_list.txt'
+$testList = Join-Path $dataDir $TestListName
 $config = Join-Path $PaddleOCRDir 'configs\rec\PP-OCRv5\PP-OCRv5_mobile_rec.yml'
 $dict = Join-Path $PaddleOCRDir 'ppocr\utils\dict\ppocrv5_dict.txt'
 
