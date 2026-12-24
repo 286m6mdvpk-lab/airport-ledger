@@ -1,4 +1,5 @@
 import 'package:airport_ledger/db/task_dao.dart';
+import 'package:airport_ledger/models/task.dart';
 import 'package:airport_ledger/pages/home_page.dart';
 import 'package:airport_ledger/pages/task_execution_page.dart';
 import 'package:airport_ledger/services/clipboard_service.dart';
@@ -12,9 +13,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
+class _ClipboardFake implements ClipboardWriter {
+  final List<String> values = <String>[];
+
+  @override
+  Future<void> writeText(String text) async {
+    values.add(text);
+  }
+}
+
 void main() {
   late TaskDao dao;
   late TaskViewModel vm;
+  late _ClipboardFake clipboard;
 
   setUp(() async {
     ffi.sqfliteFfiInit();
@@ -22,12 +33,13 @@ void main() {
       databaseFactory: ffi.databaseFactoryFfi,
       databasePath: ffi.inMemoryDatabasePath,
     );
+    clipboard = _ClipboardFake();
     vm = TaskViewModel(
       taskDao: dao,
       visionApi: VisionApi(),
       reminderService: ReminderService(),
       photoStorage: PhotoStorage(),
-      clipboardWriter: const SystemClipboardWriter(),
+      clipboardWriter: clipboard,
     );
     await vm.initialize();
   });
@@ -117,5 +129,86 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('arrival page exposes the exact copyable short sentence', (
+    WidgetTester tester,
+  ) async {
+    await setPhone(tester, const Size(390, 844));
+    final Task current = vm.task!;
+    final Task arrived = current.copyWith(
+      notifyTime: DateTime(2026, 12, 23, 18, 38).millisecondsSinceEpoch,
+      arriveTime: DateTime(2026, 12, 23, 18, 41).millisecondsSinceEpoch,
+      startCheckTime: DateTime(2026, 12, 23, 18, 43).millisecondsSinceEpoch,
+      fields: current.fields.copyWith(gate: '568A'),
+    );
+    await tester.runAsync(() async {
+      await dao.upsert(arrived);
+      await vm.selectTask(arrived.id);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(home: TaskExecutionPage(viewModel: vm)),
+    );
+    await tester.pumpAndSettle();
+
+    const String expected = '2026年12月23日1838时接调度通知，前往568A登机口进行溢出行李安检，1841时到达现场。';
+    expect(find.byKey(const Key('arrival-sentence-text')), findsOneWidget);
+    expect(find.text(expected), findsOneWidget);
+    expect(find.byKey(const Key('copy-arrival-sentence')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('copy-arrival-sentence')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
+    await tester.pump();
+    expect(clipboard.values.last, expected);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('recognition asks whether manual fields should be kept', (
+    WidgetTester tester,
+  ) async {
+    await setPhone(tester, const Size(390, 844));
+    final Task current = vm.task!;
+    final Task manual = current.copyWith(
+      fields: current.fields.copyWith(flightNo: 'CZ3561', gate: '568A'),
+      manualRecognizedFields: const <String>{'flightNo', 'gate'},
+      photosJson: '["/missing-sign.jpg"]',
+    );
+    await tester.runAsync(() async {
+      await dao.upsert(manual);
+      await dao.insertPhoto(
+        taskId: manual.id,
+        path: '/missing-sign.jpg',
+        kind: PhotoKind.sign,
+      );
+      await vm.selectTask(manual.id);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(home: TaskExecutionPage(viewModel: vm)),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('重新识别'),
+      260,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    await tester.tap(find.text('重新识别'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('识别结果如何处理人工修改？'), findsOneWidget);
+    expect(
+      find.byKey(const Key('preserve-manual-recognition')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('overwrite-manual-recognition')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

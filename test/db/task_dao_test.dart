@@ -33,6 +33,7 @@ void main() {
       ),
       sentToGroup: true,
       growthLevel: 3,
+      manualRecognizedFields: const <String>{'gate', 'flightNo'},
     );
     await dao.upsert(task);
     await dao.insertAuditLogs(<AuditLog>[
@@ -53,6 +54,7 @@ void main() {
     expect(restored.serviceStaffMode, ServiceStaffMode.include);
     expect(restored.sentToGroup, isTrue);
     expect(restored.growthLevel, 3);
+    expect(restored.manualRecognizedFields, <String>{'gate', 'flightNo'});
     expect((await dao.getAuditLogs(task.id)).single.newValue, '568A');
   });
 

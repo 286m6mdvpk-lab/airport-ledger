@@ -479,6 +479,10 @@ class TaskViewModel extends ChangeNotifier {
     final Task current = _requireTask();
     final Task updated = current.copyWith(
       fields: current.fields.copyWith(gate: parsed.value),
+      manualRecognizedFields: <String>{
+        ...current.manualRecognizedFields,
+        'gate',
+      },
     );
     await _saveTask(updated, old: current, audit: true, reason: '机位');
     if (updated.arriveTime != null) {
@@ -527,6 +531,10 @@ class TaskViewModel extends ChangeNotifier {
       checkCompleteTime: current.checkCompleteTime,
       recognitionStatus: RecognitionStatus.recognized,
       recognitionError: null,
+      manualRecognizedFields: <String>{
+        ...current.manualRecognizedFields,
+        ...current.fields.changedRecognitionFields(normalized),
+      },
     );
     await _saveTask(updated, old: current, audit: true, reason: '签单字段');
     bool copied = false;
@@ -622,12 +630,18 @@ class TaskViewModel extends ChangeNotifier {
     return LedgerBuilder.buildArrivalSentence(_requireTask());
   }
 
-  Future<bool> pickPhotoAndRecognize(ImageSource source) {
-    return pickSignPhoto(source);
+  Future<bool> pickPhotoAndRecognize(
+    ImageSource source, {
+    RecognitionMergeMode mergeMode = RecognitionMergeMode.preserveManual,
+  }) {
+    return pickSignPhoto(source, mergeMode: mergeMode);
   }
 
-  Future<bool> pickSignPhoto(ImageSource source) {
-    return _pickPhoto(source, PhotoKind.sign);
+  Future<bool> pickSignPhoto(
+    ImageSource source, {
+    RecognitionMergeMode mergeMode = RecognitionMergeMode.preserveManual,
+  }) {
+    return _pickPhoto(source, PhotoKind.sign, mergeMode: mergeMode);
   }
 
   Future<bool> pickLuggagePhoto(ImageSource source) {
@@ -638,7 +652,11 @@ class TaskViewModel extends ChangeNotifier {
     return _pickPhoto(source, PhotoKind.battery);
   }
 
-  Future<bool> _pickPhoto(ImageSource source, PhotoKind kind) async {
+  Future<bool> _pickPhoto(
+    ImageSource source,
+    PhotoKind kind, {
+    RecognitionMergeMode mergeMode = RecognitionMergeMode.preserveManual,
+  }) async {
     final Task current = _requireTask();
     if (_pickingPhoto) {
       return false;
@@ -700,7 +718,7 @@ class TaskViewModel extends ChangeNotifier {
     notifyListeners();
 
     if (kind == PhotoKind.sign) {
-      await _runRecognition();
+      await _runRecognition(mergeMode: mergeMode);
     } else if (kind == PhotoKind.battery) {
       await _recognizeBatteryCandidates(path);
     }
@@ -725,7 +743,9 @@ class TaskViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> retryRecognition() async {
+  Future<void> retryRecognition({
+    RecognitionMergeMode mergeMode = RecognitionMergeMode.preserveManual,
+  }) async {
     _requireTask();
     final List<TaskPhoto> signs = _taskPhotos
         .where((TaskPhoto photo) => photo.kind == PhotoKind.sign)
@@ -733,10 +753,16 @@ class TaskViewModel extends ChangeNotifier {
     if (signs.isEmpty) {
       throw const TaskOperationException('请先拍摄或选择签单照片');
     }
-    await _runRecognition(signs.last.path);
+    await _runRecognition(
+      explicitPath: signs.last.path,
+      mergeMode: mergeMode,
+    );
   }
 
-  Future<void> _runRecognition([String? explicitPath]) async {
+  Future<void> _runRecognition({
+    String? explicitPath,
+    RecognitionMergeMode mergeMode = RecognitionMergeMode.preserveManual,
+  }) async {
     final Task before = _requireTask();
     final String? path = explicitPath ?? before.photoPath;
     if (path == null) {
@@ -756,20 +782,10 @@ class TaskViewModel extends ChangeNotifier {
       );
       final Task latest = await _repository.getTask(before.id) ?? _task!;
       if (result.isRecognized) {
-        final TaskFields recognized = result.fields;
-        TaskFields merged = latest.fields.copyWith(
-          airline: recognized.airline,
-          flightDate: recognized.flightDate,
-          flightNo: recognized.flightNo,
-          aircraftNo: recognized.aircraftNo,
-          gate: recognized.gate,
-          baggageCount: recognized.baggageCount,
-          staffCount: recognized.staffCount,
-          securityStaff: recognized.securityStaff,
-          groundStaff: recognized.groundStaff,
-          carrierRep: recognized.carrierRep,
-          remark: recognized.remark,
-          serviceStaffMode: ServiceStaffMode.automatic,
+        TaskFields merged = latest.fields.mergeRecognized(
+          result.fields,
+          manualFields: before.manualRecognizedFields,
+          mode: mergeMode,
         );
         if (merged.hasNoLuggage) {
           merged = merged.copyWith(
@@ -783,6 +799,9 @@ class TaskViewModel extends ChangeNotifier {
           startCheckTime: merged.hasNoLuggage ? null : latest.startCheckTime,
           recognitionStatus: RecognitionStatus.recognized,
           recognitionError: null,
+          manualRecognizedFields: mergeMode == RecognitionMergeMode.overwriteManual
+              ? const <String>{}
+              : before.manualRecognizedFields,
         );
       } else {
         _task = latest.copyWith(

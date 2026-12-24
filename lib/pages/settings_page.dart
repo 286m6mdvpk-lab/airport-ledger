@@ -121,6 +121,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   const SizedBox(height: 10),
                   Card(
+                    child: ListTile(
+                      key: const Key('producer-credit'),
+                      leading: const Icon(Icons.badge_outlined),
+                      title: const Text(
+                        '制作人：区域二大队四中队',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Card(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Column(

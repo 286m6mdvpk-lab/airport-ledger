@@ -112,6 +112,47 @@ void main() {
       expect(zero.baggageCount, 0);
       expect(zero.hasNoLuggage, isTrue);
     });
+
+    test('recognized fields can preserve or overwrite manual changes', () {
+      const TaskFields current = TaskFields(
+        flightNo: 'CZ3561',
+        aircraftNo: 'B-32GE',
+        gate: '568A',
+        baggageCount: 7,
+        securityStaff: <String>['黄冠智'],
+      );
+      const TaskFields recognized = TaskFields(
+        flightDate: '2026.12.23',
+        flightNo: 'ZH9521',
+        aircraftNo: 'B-5778',
+        gate: '544',
+        baggageCount: 2,
+        securityStaff: <String>['楚浩天'],
+        carrierRep: '刘康林',
+      );
+
+      final TaskFields preserved = current.mergeRecognized(
+        recognized,
+        manualFields: const <String>{'flightNo', 'aircraftNo', 'gate'},
+        mode: RecognitionMergeMode.preserveManual,
+      );
+      expect(preserved.flightNo, 'CZ3561');
+      expect(preserved.aircraftNo, 'B-32GE');
+      expect(preserved.gate, '568A');
+      expect(preserved.flightDate, '2026.12.23');
+      expect(preserved.baggageCount, 2);
+      expect(preserved.securityStaff, <String>['楚浩天']);
+      expect(preserved.carrierRep, '刘康林');
+
+      final TaskFields overwritten = current.mergeRecognized(
+        recognized,
+        manualFields: const <String>{'flightNo', 'aircraftNo', 'gate'},
+        mode: RecognitionMergeMode.overwriteManual,
+      );
+      expect(overwritten.flightNo, 'ZH9521');
+      expect(overwritten.aircraftNo, 'B-5778');
+      expect(overwritten.gate, '544');
+    });
   });
 
   test('LedgerTask JSON round-trip preserves all task data', () {
@@ -129,6 +170,7 @@ void main() {
       ),
       photoPath: '/local/photo.jpg',
       recognitionStatus: RecognitionStatus.recognized,
+      manualRecognizedFields: const <String>{'flightNo', 'gate'},
     );
 
     final LedgerTask restored = LedgerTask.fromJson(original.toJson());
@@ -141,5 +183,6 @@ void main() {
     expect(restored.recognitionStatus, RecognitionStatus.recognized);
     expect(restored.fields.gate, 'A12');
     expect(restored.fields.securityStaff, <String>['张三']);
+    expect(restored.manualRecognizedFields, <String>{'flightNo', 'gate'});
   });
 }

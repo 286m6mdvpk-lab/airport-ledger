@@ -8,7 +8,7 @@ class TaskDao {
 
   static const String _databaseName = 'airport_ledger.db';
   static const String _tableName = 'tasks';
-  static const int _databaseVersion = 4;
+  static const int _databaseVersion = 5;
 
   static const List<String> columns = <String>[
     'id',
@@ -42,6 +42,7 @@ class TaskDao {
     'growth_level',
     'start_check_manual',
     'check_complete_manual',
+    'manual_ocr_fields_json',
     'created_at',
     'updated_at',
   ];
@@ -77,6 +78,7 @@ class TaskDao {
     'growth_level',
     'start_check_manual',
     'check_complete_manual',
+    'manual_ocr_fields_json',
     'updated_at',
   };
 
@@ -113,6 +115,11 @@ class TaskDao {
                 await db.execute('DROP TABLE IF EXISTS app_settings');
                 await db.execute('DROP TABLE IF EXISTS $_tableName');
                 await _createSchema(db);
+              } else if (oldVersion < 5) {
+                await db.execute(
+                  'ALTER TABLE $_tableName ADD COLUMN '
+                  'manual_ocr_fields_json TEXT NOT NULL DEFAULT \'\'[]\'\'',
+                );
               }
             },
       ),
@@ -161,6 +168,7 @@ class TaskDao {
         growth_level INTEGER NOT NULL DEFAULT 1,
         start_check_manual INTEGER NOT NULL DEFAULT 0,
         check_complete_manual INTEGER NOT NULL DEFAULT 0,
+        manual_ocr_fields_json TEXT NOT NULL DEFAULT '[]',
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       )

@@ -4,6 +4,8 @@ const Object _notProvided = Object();
 
 enum RecognitionStatus { idle, pending, recognizing, recognized }
 
+enum RecognitionMergeMode { overwriteManual, preserveManual }
+
 enum PhotoKind { sign, luggage, battery }
 
 enum ServiceStaffMode { automatic, include, exclude }
@@ -74,6 +76,20 @@ class TaskFields {
   static const String defaultBatteryDisposition = '已让旅客随身携带';
   static const String pendingBaggageLabel = '件数待确认';
   static const String noLuggageCheckResult = '未开包检查';
+
+  static const List<String> recognitionFieldKeys = <String>[
+    'airline',
+    'flightDate',
+    'flightNo',
+    'aircraftNo',
+    'gate',
+    'baggageCount',
+    'staffCount',
+    'securityStaff',
+    'groundStaff',
+    'carrierRep',
+    'remark',
+  ];
 
   static const Map<String, String> airlineByFlightPrefix = <String, String>{
     'CA': '中国国际航空',
@@ -251,6 +267,89 @@ class TaskFields {
     };
   }
 
+  Set<String> changedRecognitionFields(TaskFields next) {
+    final Set<String> changed = <String>{};
+    if (airline != next.airline) {
+      changed.add('airline');
+    }
+    if (flightDate != next.flightDate) {
+      changed.add('flightDate');
+    }
+    if (flightNo != next.flightNo) {
+      changed.add('flightNo');
+    }
+    if (aircraftNo != next.aircraftNo) {
+      changed.add('aircraftNo');
+    }
+    if (gate != next.gate) {
+      changed.add('gate');
+    }
+    if (baggageCount != next.baggageCount) {
+      changed.add('baggageCount');
+    }
+    if (staffCount != next.staffCount) {
+      changed.add('staffCount');
+    }
+    if (!_sameStringList(securityStaff, next.securityStaff)) {
+      changed.add('securityStaff');
+    }
+    if (groundStaff != next.groundStaff) {
+      changed.add('groundStaff');
+    }
+    if (carrierRep != next.carrierRep) {
+      changed.add('carrierRep');
+    }
+    if (remark != next.remark) {
+      changed.add('remark');
+    }
+    return changed;
+  }
+
+  TaskFields mergeRecognized(
+    TaskFields recognized, {
+    required Set<String> manualFields,
+    required RecognitionMergeMode mode,
+  }) {
+    final bool preserve = mode == RecognitionMergeMode.preserveManual && manualFields.isNotEmpty;
+    bool update(String key) => !preserve || !manualFields.contains(key);
+
+    TaskFields next = this;
+    if (update('flightNo')) {
+      next = next.copyWith(flightNo: recognized.flightNo);
+    }
+    if (update('airline')) {
+      next = next.copyWith(airline: recognized.airline);
+    }
+    if (update('flightDate')) {
+      next = next.copyWith(flightDate: recognized.flightDate);
+    }
+    if (update('aircraftNo')) {
+      next = next.copyWith(aircraftNo: recognized.aircraftNo);
+    }
+    if (update('gate')) {
+      next = next.copyWith(gate: recognized.gate);
+    }
+    if (update('baggageCount')) {
+      next = next.copyWith(baggageCount: recognized.baggageCount);
+    }
+    if (update('staffCount')) {
+      next = next.copyWith(staffCount: recognized.staffCount);
+    }
+    if (update('securityStaff')) {
+      next = next.copyWith(securityStaff: recognized.securityStaff);
+    }
+    if (update('groundStaff')) {
+      next = next.copyWith(groundStaff: recognized.groundStaff);
+    }
+    if (update('carrierRep')) {
+      next = next.copyWith(carrierRep: recognized.carrierRep);
+    }
+    if (update('remark')) {
+      next = next.copyWith(remark: recognized.remark);
+    }
+    return next.copyWith(serviceStaffMode: ServiceStaffMode.automatic);
+  }
+
   TaskFields copyWith({
     String? airline,
     String? flightDate,
@@ -357,6 +456,7 @@ class Task {
     int? growthLevel,
     bool? startCheckManual,
     bool? checkCompleteManual,
+    Set<String> manualRecognizedFields = const <String>{},
   }) {
     final TaskFields source = fields ?? const TaskFields();
     final int? resolvedNotify = notifyTime ?? notifiedAtMillis;
@@ -436,6 +536,9 @@ class Task {
       growthLevel: (growthLevel ?? 0).clamp(0, 4),
       startCheckManual: startCheckManual ?? false,
       checkCompleteManual: checkCompleteManual ?? false,
+      manualRecognizedFieldsJson: jsonEncode(
+        manualRecognizedFields.toList()..sort(),
+      ),
     );
   }
 
@@ -474,6 +577,7 @@ class Task {
     required this.growthLevel,
     required this.startCheckManual,
     required this.checkCompleteManual,
+    required this.manualRecognizedFieldsJson,
   });
 
   static int _sequence = 0;
@@ -519,6 +623,9 @@ class Task {
       sentToGroup: _nullableBool(json['sentToGroup']),
       photosCleared: _nullableBool(json['photosCleared']),
       growthLevel: _nullableInt(json['growthLevel']),
+      manualRecognizedFields: _stringSetFromObject(
+        json['manualRecognizedFields'] ?? json['manual_ocr_fields_json'],
+      ),
     );
   }
 
@@ -561,6 +668,9 @@ class Task {
       growthLevel: _asInt(row['growth_level']),
       startCheckManual: _asInt(row['start_check_manual']) == 1,
       checkCompleteManual: _asInt(row['check_complete_manual']) == 1,
+      manualRecognizedFields: _stringSetFromObject(
+        row['manual_ocr_fields_json'],
+      ),
     );
   }
 
@@ -598,6 +708,7 @@ class Task {
   final int growthLevel;
   final bool startCheckManual;
   final bool checkCompleteManual;
+  final String manualRecognizedFieldsJson;
 
   int? get notifiedAtMillis => notifyTime;
   int? get arrivedAtMillis => arriveTime;
@@ -615,6 +726,10 @@ class Task {
 
   List<BatteryItem> get batteryItems {
     return _batteryItemsFromObject(batteryItemsJson);
+  }
+
+  Set<String> get manualRecognizedFields {
+    return _stringSetFromObject(manualRecognizedFieldsJson);
   }
 
   TaskFields get fields => TaskFields(
@@ -701,6 +816,7 @@ class Task {
       'growth_level': growthLevel,
       'start_check_manual': startCheckManual ? 1 : 0,
       'check_complete_manual': checkCompleteManual ? 1 : 0,
+      'manual_ocr_fields_json': manualRecognizedFieldsJson,
       'created_at': createdAt,
       'updated_at': updatedAt,
     };
@@ -723,6 +839,7 @@ class Task {
       'sentToGroup': sentToGroup,
       'photosCleared': photosCleared,
       'growthLevel': growthLevel,
+      'manualRecognizedFields': manualRecognizedFields.toList()..sort(),
     };
   }
 
@@ -745,6 +862,7 @@ class Task {
     int? growthLevel,
     bool? startCheckManual,
     bool? checkCompleteManual,
+    Set<String>? manualRecognizedFields,
     Object? notifiedAtMillis = _notProvided,
     Object? arrivedAtMillis = _notProvided,
     Object? startCheckAtMillis = _notProvided,
@@ -821,6 +939,7 @@ class Task {
       growthLevel: growthLevel ?? this.growthLevel,
       startCheckManual: startCheckManual ?? this.startCheckManual,
       checkCompleteManual: checkCompleteManual ?? this.checkCompleteManual,
+      manualRecognizedFields: manualRecognizedFields ?? this.manualRecognizedFields,
     );
   }
 }
@@ -1150,4 +1269,37 @@ List<String> _asStringList(Object? value) {
     return splitStaffNames(value);
   }
   return const <String>[];
+}
+
+Set<String> _stringSetFromObject(Object? value) {
+  if (value is List<dynamic>) {
+    return _asStringList(value).toSet();
+  }
+  if (value is String) {
+    final String trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return const <String>{};
+    }
+    try {
+      final Object? decoded = jsonDecode(trimmed);
+      if (decoded is List<dynamic>) {
+        return _asStringList(decoded).toSet();
+      }
+    } on FormatException {
+      return const <String>{};
+    }
+  }
+  return const <String>{};
+}
+
+bool _sameStringList(List<String> left, List<String> right) {
+  if (left.length != right.length) {
+    return false;
+  }
+  for (int index = 0; index < left.length; index += 1) {
+    if (left[index] != right[index]) {
+      return false;
+    }
+  }
+  return true;
 }

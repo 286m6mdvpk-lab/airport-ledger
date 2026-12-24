@@ -122,6 +122,7 @@ void main() {
 
     expect(find.text('内置 PP-OCRv5 Mobile'), findsOneWidget);
     expect(find.text('已就绪'), findsOneWidget);
+    expect(find.text('制作人：区域二大队四中队'), findsOneWidget);
     expect(find.byKey(const Key('arrival-reminder-switch')), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('诊断日志'),

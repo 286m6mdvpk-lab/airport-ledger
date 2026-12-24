@@ -248,6 +248,57 @@ void main() {
     expect(vm.task!.fields.aircraftNo, 'B-32GE');
   });
 
+  test('manual sign fields are tracked and recognition can preserve or overwrite them', () async {
+    await vm.applyFields(
+      vm.task!.fields.copyWith(
+        flightNo: 'CZ3561',
+        aircraftNo: 'B-32GE',
+        gate: '568A',
+        baggageCount: 7,
+        securityStaff: const <String>['黄冠智'],
+      ),
+    );
+    expect(
+      vm.task!.manualRecognizedFields,
+      containsAll(<String>['flightNo', 'aircraftNo', 'gate', 'baggageCount']),
+    );
+
+    vision.result = VisionRecognitionResult.recognized(
+      const TaskFields(
+        airline: '深圳航空',
+        flightDate: '2026.12.23',
+        flightNo: 'ZH9521',
+        aircraftNo: 'B-5778',
+        gate: '544',
+        baggageCount: 2,
+        staffCount: 2,
+        securityStaff: <String>['楚浩天'],
+        carrierRep: '刘康林',
+      ),
+    );
+    await vm.pickSignPhoto(
+      ImageSource.camera,
+      mergeMode: RecognitionMergeMode.preserveManual,
+    );
+    expect(vm.task!.flightNo, 'CZ3561');
+    expect(vm.task!.aircraftNo, 'B-32GE');
+    expect(vm.task!.gate, '568A');
+    expect(vm.task!.baggageCount, 7);
+    expect(vm.task!.flightDate, '2026.12.23');
+    expect(vm.task!.staffCount, 2);
+    expect(vm.task!.carrierRep, '刘康林');
+
+    await vm.pickSignPhoto(
+      ImageSource.camera,
+      mergeMode: RecognitionMergeMode.overwriteManual,
+    );
+    expect(vm.task!.flightNo, 'ZH9521');
+    expect(vm.task!.aircraftNo, 'B-5778');
+    expect(vm.task!.gate, '544');
+    expect(vm.task!.baggageCount, 2);
+    expect(vm.task!.manualRecognizedFields, isEmpty);
+  });
+
   test('recognized blank counts stay null instead of zero', () async {
     vision.result = VisionRecognitionResult.recognized(
       const TaskFields(

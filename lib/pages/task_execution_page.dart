@@ -226,9 +226,16 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
   }
 
   Future<void> _retryRecognition() async {
+    final Task? task = vm.task;
+    final RecognitionMergeMode? mergeMode = task == null
+        ? null
+        : await _chooseRecognitionMergeMode(task);
+    if (mergeMode == null) {
+      return;
+    }
     try {
       SoundEffectService.instance.playUnawaited(UiSoundEffect.scanStart);
-      await vm.retryRecognition();
+      await vm.retryRecognition(mergeMode: mergeMode);
       SoundEffectService.instance.playUnawaited(
         vm.task?.recognitionStatus == RecognitionStatus.recognized
             ? UiSoundEffect.scanOk
@@ -247,6 +254,66 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
         TopToast.show(context, error.message, error: true);
       }
     }
+  }
+
+  Future<RecognitionMergeMode?> _chooseRecognitionMergeMode(
+    Task task,
+  ) async {
+    final Set<String> manualFields = task.manualRecognizedFields;
+    if (manualFields.isEmpty) {
+      return RecognitionMergeMode.overwriteManual;
+    }
+    final String fieldLabels = manualFields.map(_manualFieldLabel).toSet().join('、');
+    return showDialog<RecognitionMergeMode>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('识别结果如何处理人工修改？'),
+          content: Text(
+            '你已人工修改：$fieldLabels\n\n'
+            '保留人工修改：只更新未手改的字段。\n'
+            '覆盖人工修改：使用本次识别结果替换全部签单字段。',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              key: const Key('preserve-manual-recognition'),
+              onPressed: () => Navigator.of(
+                context,
+              ).pop(RecognitionMergeMode.preserveManual),
+              child: const Text('保留人工修改'),
+            ),
+            FilledButton(
+              key: const Key('overwrite-manual-recognition'),
+              onPressed: () => Navigator.of(
+                context,
+              ).pop(RecognitionMergeMode.overwriteManual),
+              child: const Text('覆盖人工修改'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _manualFieldLabel(String key) {
+    return switch (key) {
+      'airline' => '航空公司',
+      'flightDate' => '航班日期',
+      'flightNo' => '航班号',
+      'aircraftNo' => '机号',
+      'gate' => '登机口',
+      'baggageCount' => '开箱件数',
+      'staffCount' => '保障人数',
+      'securityStaff' => '检查人',
+      'groundStaff' => '服务方',
+      'carrierRep' => '承运方',
+      'remark' => '备注',
+      _ => key,
+    };
   }
 
   Future<void> _editGate(Task task) async {
@@ -479,12 +546,27 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
     if (source == null) {
       return;
     }
+    final RecognitionMergeMode mergeMode;
+    if (sign) {
+      final Task? task = vm.task;
+      final RecognitionMergeMode? selected = task == null
+          ? null
+          : await _chooseRecognitionMergeMode(task);
+      if (selected == null) {
+        return;
+      }
+      mergeMode = selected;
+    } else {
+      mergeMode = RecognitionMergeMode.preserveManual;
+    }
     try {
       SoundEffectService.instance.playUnawaited(UiSoundEffect.shutter);
       if (sign) {
         SoundEffectService.instance.playUnawaited(UiSoundEffect.scanStart);
       }
-      final bool picked = await picker(source);
+      final bool picked = sign
+          ? await vm.pickSignPhoto(source, mergeMode: mergeMode)
+          : await picker(source);
       if (!picked || !mounted) {
         return;
       }
@@ -774,6 +856,10 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 30),
       children: <Widget>[
+        if (task.notifyTime != null && task.arriveTime != null) ...<Widget>[
+          _arrivalSentenceCard(task),
+          const SizedBox(height: 10),
+        ],
         _card(
           title: '机位选择',
           trailing: TextButton(
@@ -916,6 +1002,31 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
           const SizedBox(height: 5),
           child,
         ],
+      ),
+    );
+  }
+
+  Widget _arrivalSentenceCard(Task task) {
+    final String sentence = vm.arrivalSentence();
+    return _card(
+      title: '到场短句',
+      trailing: TextButton.icon(
+        key: const Key('copy-arrival-sentence'),
+        onPressed: () async {
+          final bool copied = await _run(vm.copyArrivalSentence);
+          if (copied) {
+            SoundEffectService.instance.playUnawaited(
+              UiSoundEffect.copySentence,
+            );
+          }
+        },
+        icon: const Icon(Icons.copy, size: 18),
+        label: const Text('复制短句'),
+      ),
+      child: SelectableText(
+        sentence,
+        key: const Key('arrival-sentence-text'),
+        style: const TextStyle(height: 1.5, fontWeight: FontWeight.w600),
       ),
     );
   }
