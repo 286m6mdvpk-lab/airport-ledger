@@ -36,7 +36,7 @@ import { createTask } from './types';
 type Page = 'tasks' | 'teaching' | 'admin' | 'settings';
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
-const APP_VERSION = '2026.12.26.2';
+const APP_VERSION = '2026.12.26.3';
 let session: AuthSession | null = loadSession();
 let tasks: Task[] = [];
 let currentTaskId = '';
@@ -82,6 +82,29 @@ function toast(message: string, error = false): void {
     render();
   }, 3200);
   render();
+}
+
+async function ensureLatestWebVersion(): Promise<void> {
+  if (!navigator.onLine) return;
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    if (!response.ok) return;
+    const health = await response.json() as { webVersion?: string };
+    if (!health.webVersion || health.webVersion === APP_VERSION) return;
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', health.webVersion);
+    window.location.replace(url.toString());
+  } catch {
+    // Offline or server temporarily unavailable: current cached version keeps working.
+  }
 }
 
 function currentTask(): Task | undefined {
@@ -1088,6 +1111,7 @@ window.addEventListener('offline', () => {
 });
 
 void (async () => {
+  await ensureLatestWebVersion();
   const savedBenchmark = await getMeta<string>('last_ocr_benchmark');
   if (savedBenchmark) lastBenchmarkText = savedBenchmark;
   if (session) {

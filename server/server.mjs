@@ -16,6 +16,7 @@ const dataDir = process.env.LEDGER_DATA_DIR
 const uploadDir = path.join(dataDir, 'uploads');
 const batchDir = path.join(dataDir, 'training_batches');
 const webDist = path.resolve(root, 'web_pwa', 'dist');
+const webVersionPath = path.resolve(root, 'web_pwa', 'public', 'version.json');
 const port = Number(process.env.LEDGER_PORT || 8787);
 const httpsPort = Number(process.env.LEDGER_HTTPS_PORT || 8443);
 const certDir = path.join(dataDir, 'certs');
@@ -406,7 +407,13 @@ async function handleApi(request, response, url) {
     return;
   }
   if (pathname === '/api/health' && method === 'GET') {
-    sendJson(response, 200, { ok: true, version: '1.0.0', time: Date.now() });
+    let webVersion = '';
+    try {
+      webVersion = JSON.parse(fs.readFileSync(webVersionPath, 'utf8')).version || '';
+    } catch {
+      webVersion = '';
+    }
+    sendJson(response, 200, { ok: true, version: '1.0.0', webVersion, time: Date.now() });
     return;
   }
   if (pathname === '/api/login' && method === 'POST') {
