@@ -3,6 +3,16 @@
 Flutter 移动端应用，支持 iOS 与 Android。业务规范位于
 `.agents/skills/airport-ledger/SKILL.md`。
 
+## 手机网页版与管理员同步
+
+- 独立网页版：`web_pwa/`
+- 本机账号与完整单同步服务：`server/`
+- 启动：`powershell -ExecutionPolicy Bypass -File .\start_web_lan.ps1`
+- 说明：[docs/WEB_LAN_OFFLINE.md](docs/WEB_LAN_OFFLINE.md)
+
+网页版面向 iPhone Safari 与安卓 Chrome，可添加到主屏幕。任务、照片、时间、
+离线 OCR、台账和现场纠错样本先保存在手机本地；联网后完整单自动同步给管理员。
+
 ## iOS 构建与分发
 
 详见 [docs/IOS_BUILD_AND_DISTRIBUTION.md](docs/IOS_BUILD_AND_DISTRIBUTION.md)。

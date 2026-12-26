@@ -53,6 +53,16 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/out/
+
+# Web PWA runtime/build dependencies and private server data
+/web_pwa/node_modules/
+/web_pwa/dist/
+/web_pwa/public/models/
+/web_pwa/public/ort/
+/server/data/
+/server/node_modules/
+/server/*.log
 
 # Widget Preview related
 .widget_preview/
