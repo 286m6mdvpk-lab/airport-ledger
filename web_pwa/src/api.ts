@@ -12,8 +12,13 @@ export function loadSession(): AuthSession | null {
 }
 
 export function saveSession(session: AuthSession | null): void {
-  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  else localStorage.removeItem(SESSION_KEY);
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // A browser in strict private mode may reject localStorage. Keep the
+    // in-memory session so the current login can still enter the app.
+  }
 }
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -108,5 +113,17 @@ export const apiClient = {
 
   createTrainingBatch(): Promise<{ batchId: string; sampleCount: number; path: string }> {
     return api('/admin/training-batches', { method: 'POST', body: '{}' });
+  },
+
+  listTrainingJobs(): Promise<Array<{ id: number; batchId: string; status: string; sampleCount: number; batchPath: string; triggerSource: string; createdAt: number; message: string }>> {
+    return api('/admin/training-jobs');
+  },
+
+  uploadOcrBenchmark(input: { deviceLabel: string; userAgent: string; durationMs: number; regionCount: number; heapBefore: number | null; heapAfter: number | null }): Promise<{ saved: boolean }> {
+    return api('/ocr-benchmarks', { method: 'POST', body: JSON.stringify(input) });
+  },
+
+  listOcrBenchmarks(): Promise<Array<{ id: number; operatorName: string; deviceLabel: string; durationMs: number; regionCount: number; heapBefore: number | null; heapAfter: number | null; createdAt: number }>> {
+    return api('/admin/ocr-benchmarks');
   },
 };

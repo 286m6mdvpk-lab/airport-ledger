@@ -36,6 +36,7 @@ import { createTask } from './types';
 type Page = 'tasks' | 'teaching' | 'admin' | 'settings';
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
+const APP_VERSION = '2026.12.26.2';
 let session: AuthSession | null = loadSession();
 let tasks: Task[] = [];
 let currentTaskId = '';
@@ -49,11 +50,19 @@ let dialogHtml = '';
 let busyMessage = '';
 let adminUsers: User[] = [];
 let adminCorrections: Array<CorrectionSample & { photoUrl?: string; operatorName?: string }> = [];
+let adminTrainingJobs: Array<{ id: number; batchId: string; status: string; sampleCount: number; batchPath: string; triggerSource: string; createdAt: number; message: string }> = [];
+let adminOcrBenchmarks: Array<{ id: number; operatorName: string; deviceLabel: string; durationMs: number; regionCount: number; heapBefore: number | null; heapAfter: number | null; createdAt: number }> = [];
 let adminLoaded = false;
 const photoUrls = new Map<string, string>();
 let syncStop: (() => void) | null = null;
+let lastBenchmarkText = '尚未运行设备端 OCR 性能测试';
 
-registerSW({ immediate: true });
+registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    window.location.reload();
+  },
+});
 
 function esc(value: unknown): string {
   return String(value ?? '')
@@ -113,7 +122,7 @@ function renderLogin(): void {
       <section class="card">
         <h1>现场安检台账</h1>
         <p class="muted" style="text-align:center">航空护卫站 · 离线优先网页版</p>
-        ${!online ? '<div class="offline-note">首次登录需要联网激活；激活后即使飞行模式也可继续使用。</div>' : ''}
+        ${!online ? '<div class="offline-note">当前浏览器显示为离线。首次登录仍会尝试连接本机服务；激活后即使飞行模式也可继续使用。</div>' : ''}
         <form data-form="login">
           <label>账号</label>
           <input id="login-username" autocomplete="username" required placeholder="管理员或普通账号" />
@@ -121,9 +130,10 @@ function renderLogin(): void {
           <label>密码</label>
           <input id="login-password" type="password" autocomplete="current-password" required />
           <div style="height:14px"></div>
-          <button class="primary full" ${!online ? 'disabled' : ''}>登录</button>
+          <button class="primary full">${busyMessage ? '正在登录…' : '登录'}</button>
         </form>
-        <p class="muted small" style="margin:14px 0 0">制作人：区域二大队四中队</p>
+        ${toastMessage ? `<div class="toast ${toastError ? 'error' : ''}" style="position:static;transform:none;margin:12px 0 0;max-width:none">${esc(toastMessage)}</div>` : ''}
+        <p class="muted small" style="margin:14px 0 0">制作人：区域二大队四中队 · 网页版 ${APP_VERSION}</p>
       </section>
     </main>`;
 }
@@ -265,6 +275,14 @@ function renderTasksPage(): string {
       <h3>台账</h3>
       <button class="primary full" data-action="preview-ledger">生成 / 查看台账</button>
       ${!ledger.valid ? `<p class="small muted">待补充：${esc(ledger.errors.join('、'))}</p>` : ''}
+      <div style="height:8px"></div>
+      <button class="secondary full" data-action="share-task-group" ${task.photoIds.length === 0 && !ledger.valid ? 'disabled' : ''}>发微信群 · 多图分享</button>
+      <div style="height:8px"></div>
+      <button class="secondary full" data-action="save-task-photos" ${task.photoIds.length === 0 ? 'disabled' : ''}>保存全部图片到相册/下载</button>
+      <div style="height:8px"></div>
+      <button class="ghost full" data-action="benchmark-ocr" ${task.photoIds.length === 0 ? 'disabled' : ''}>测试本机离线 OCR 速度</button>
+      <div style="height:8px"></div>
+      <button class="ghost full" data-action="export-pdf">合并导出今日完整签单 PDF</button>
     </section>
 
     ${ownTasks.length > 1 ? `
@@ -302,7 +320,10 @@ function renderSettings(): string {
       <h2>识别模型</h2>
       <p><b>${esc(ocrBackendLabel())}</b></p>
       <p class="muted">模型、图片和台账优先保存在本机。人工修正会形成待审核训练样本，经管理员审核后才用于下一次训练。</p>
+      <div class="arrival-sentence" style="margin-bottom:8px">${esc(lastBenchmarkText)}</div>
       <button class="secondary" data-action="prepare-ocr">检查模型缓存</button>
+      <div style="height:8px"></div>
+      <button class="primary full" data-action="benchmark-ocr">在当前任务运行离线 OCR 性能测试</button>
     </section>
     <section class="card">
       <h2>账号与同步</h2>
@@ -346,6 +367,21 @@ function renderAdmin(): string {
         <div class="muted small">修改字段：${esc(sample.changedFields.join('、'))}</div>
         ${sample.status === 'pending' ? `<div class="row" style="margin-top:8px"><button class="primary grow" data-action="review-correction" data-id="${sample.id}" data-status="approved">通过</button><button class="danger grow" data-action="review-correction" data-id="${sample.id}" data-status="rejected">拒绝</button></div>` : ''}
       </div>`).join('') : '<p class="muted">暂无待审核修正</p>'}
+    </section>
+    <section class="card">
+      <h2>自动训练调度</h2>
+      <p class="muted">管理员审核通过达到 20 条后自动排队；独立测试达标前不会启用新模型。</p>
+      ${adminTrainingJobs.length ? adminTrainingJobs.map((job) => `<div class="correction">
+        <div class="row"><b class="grow">${esc(job.batchId)}</b><span class="badge ${job.status === 'done' ? 'ok' : job.status === 'failed' ? 'warn' : ''}">${esc(job.status)}</span></div>
+        <div class="muted small">${job.sampleCount} 条 · ${esc(job.triggerSource)} · ${esc(job.message)}</div>
+      </div>`).join('') : '<p class="muted">暂无训练任务</p>'}
+    </section>
+    <section class="card">
+      <h2>设备离线 OCR 实测</h2>
+      ${adminOcrBenchmarks.length ? adminOcrBenchmarks.map((item) => `<div class="correction">
+        <div class="row"><b class="grow">${esc(item.deviceLabel)} · ${esc(item.operatorName)}</b><span class="badge">${item.durationMs} ms</span></div>
+        <div class="muted small">识别文本区域 ${item.regionCount} 个${item.heapBefore != null && item.heapAfter != null ? ` · JS 堆 ${(item.heapBefore / 1048576).toFixed(1)} → ${(item.heapAfter / 1048576).toFixed(1)} MB` : ' · 此浏览器不提供内存读数'}</div>
+      </div>`).join('') : '<p class="muted">尚无真机测试记录</p>'}
     </section>`;
 }
 
@@ -365,9 +401,11 @@ function render(): void {
 async function loadAdmin(): Promise<void> {
   try {
     await syncNow();
-    [adminUsers, adminCorrections] = await Promise.all([
+    [adminUsers, adminCorrections, adminTrainingJobs, adminOcrBenchmarks] = await Promise.all([
       apiClient.listUsers(),
       apiClient.listCorrections(),
+      apiClient.listTrainingJobs(),
+      apiClient.listOcrBenchmarks(),
     ]);
     adminLoaded = true;
     await reloadTasks();
@@ -388,6 +426,150 @@ async function compressImage(file: File, kind: 'sign' | 'luggage' | 'battery'): 
   const quality = kind === 'sign' ? 0.85 : 0.78;
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error('照片压缩失败')), 'image/jpeg', quality));
   return new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' });
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function orderedTaskPhotos(task: Task): Promise<LocalPhoto[]> {
+  const photos = await listPhotos(task.id);
+  return [
+    ...photos.filter((photo) => photo.kind === 'sign'),
+    ...photos.filter((photo) => photo.kind === 'luggage'),
+    ...photos.filter((photo) => photo.kind === 'battery'),
+  ];
+}
+
+async function saveTaskPhotos(task: Task): Promise<void> {
+  const photos = await orderedTaskPhotos(task);
+  if (!photos.length) throw new Error('当前任务没有照片');
+  for (const [index, photo] of photos.entries()) {
+    downloadBlob(photo.blob, `${escapeFileName(task.gate || '未选机位')}_${task.fields.flightNo || '签单'}_${index + 1}.jpg`);
+    await new Promise((resolve) => window.setTimeout(resolve, 180));
+  }
+}
+
+function escapeFileName(value: string): string {
+  return value.replace(/[\\/:*?"<>|]/g, '_');
+}
+
+async function shareTaskToWechat(task: Task): Promise<string> {
+  const ledger = buildLedger(task).text;
+  await navigator.clipboard.writeText(ledger);
+  const photos = await orderedTaskPhotos(task);
+  if (!photos.length) return '台账已复制；当前任务没有图片可分享';
+  const files = photos.map((photo, index) => new File(
+    [photo.blob],
+    `${escapeFileName(task.gate || '未选机位')}_${index + 1}.jpg`,
+    { type: 'image/jpeg' },
+  ));
+  const payload = { text: ledger, files };
+  if (navigator.share && (!navigator.canShare || navigator.canShare(payload))) {
+    try {
+      await navigator.share(payload);
+      return '已调起系统多图分享，台账文字已复制';
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return '已取消分享，台账文字仍已复制';
+    }
+  }
+  await saveTaskPhotos(task);
+  return '当前浏览器不支持多图分享，已复制台账并逐张保存图片';
+}
+
+async function exportMergedPdf(): Promise<number> {
+  const { PDFDocument } = await import('pdf-lib');
+  const today = new Date();
+  const completed = tasks.filter((task) => {
+    if (task.leaveTime == null) return false;
+    const date = new Date(task.notifyTime ?? task.createdAt);
+    return date.getFullYear() === today.getFullYear()
+      && date.getMonth() === today.getMonth()
+      && date.getDate() === today.getDate();
+  });
+  const pdf = await PDFDocument.create();
+  let pages = 0;
+  for (const task of completed) {
+    const signPhotos = (await listPhotos(task.id)).filter((photo) => photo.kind === 'sign');
+    const photo = signPhotos.at(-1);
+    if (!photo) continue;
+    const bytes = new Uint8Array(await photo.blob.arrayBuffer());
+    let image;
+    try {
+      image = await pdf.embedJpg(bytes);
+    } catch {
+      image = await pdf.embedPng(bytes);
+    }
+    const maxWidth = 595.28;
+    const maxHeight = 841.89;
+    const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
+    const page = pdf.addPage([image.width * scale, image.height * scale]);
+    page.drawImage(image, {
+      x: 0,
+      y: 0,
+      width: image.width * scale,
+      height: image.height * scale,
+    });
+    pages += 1;
+  }
+  if (!pages) throw new Error('今天没有带签单照片的已撤岗任务');
+  const output = await pdf.save();
+  const pdfBuffer = output.buffer.slice(
+    output.byteOffset,
+    output.byteOffset + output.byteLength,
+  ) as ArrayBuffer;
+  const stamp = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+  downloadBlob(new Blob([pdfBuffer], { type: 'application/pdf' }), `现场安检签单合并_${stamp}.pdf`);
+  return pages;
+}
+
+function detectDeviceLabel(): string {
+  const ua = navigator.userAgent;
+  if (/iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/iPhone/i.test(ua)) return 'iPhone';
+  if (/Android/i.test(ua)) {
+    const model = ua.match(/Android[^;]*;\s*([^;)]+)/)?.[1]?.trim();
+    return model ? `Android · ${model}` : 'Android';
+  }
+  if (/Windows/i.test(ua)) return 'Windows 浏览器';
+  if (/Macintosh/i.test(ua)) return 'Mac 浏览器';
+  return '未知设备';
+}
+
+async function runOcrBenchmark(task: Task): Promise<void> {
+  const signPhotos = (await listPhotos(task.id)).filter((photo) => photo.kind === 'sign');
+  const photo = signPhotos.at(-1);
+  if (!photo) throw new Error('请先拍一张签单照片，再运行离线 OCR 测试');
+  const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+  const heapBefore = memory ? Math.round(memory.usedJSHeapSize) : null;
+  const started = performance.now();
+  await prepareOcr();
+  const regions = await recognize(photo.blob, 960, 8000);
+  const durationMs = Math.round(performance.now() - started);
+  const heapAfter = memory ? Math.round(memory.usedJSHeapSize) : null;
+  const text = `${detectDeviceLabel()} · ${durationMs} ms · 文本区域 ${regions.length} 个${heapBefore != null && heapAfter != null ? ` · JS 堆 ${(heapBefore / 1048576).toFixed(1)} → ${(heapAfter / 1048576).toFixed(1)} MB` : ' · 此浏览器不提供内存读数'}`;
+  lastBenchmarkText = text;
+  await setMeta('last_ocr_benchmark', text);
+  try {
+    await apiClient.uploadOcrBenchmark({
+      deviceLabel: detectDeviceLabel(),
+      userAgent: navigator.userAgent,
+      durationMs,
+      regionCount: regions.length,
+      heapBefore,
+      heapAfter,
+    });
+  } catch {
+    // The performance result remains available offline and can be retried later.
+  }
+  toast(`离线 OCR 实测完成：${durationMs} ms`);
 }
 
 function choosePhoto(task: Task, source: 'camera' | 'gallery', kind: 'sign' | 'luggage' | 'battery'): void {
@@ -715,6 +897,42 @@ async function handleClick(target: HTMLElement): Promise<void> {
   } else if (action === 'copy-ledger') {
     await navigator.clipboard.writeText(buildLedger(task).text);
     toast('台账已复制');
+  } else if (action === 'share-task-group') {
+    try {
+      toast(await shareTaskToWechat(task));
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), true);
+    }
+  } else if (action === 'save-task-photos') {
+    try {
+      await saveTaskPhotos(task);
+      toast('已开始逐张保存图片，可在系统下载/相册中选择保存位置');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), true);
+    }
+  } else if (action === 'export-pdf') {
+    busyMessage = '正在合并今日签单 PDF…';
+    render();
+    try {
+      const pages = await exportMergedPdf();
+      toast(`合并 PDF 已生成，共 ${pages} 页`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), true);
+    } finally {
+      busyMessage = '';
+      render();
+    }
+  } else if (action === 'benchmark-ocr') {
+    busyMessage = '正在运行本机离线 OCR 性能测试…';
+    render();
+    try {
+      await runOcrBenchmark(task);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), true);
+    } finally {
+      busyMessage = '';
+      render();
+    }
   } else if (action === 'prepare-ocr') {
     busyMessage = '正在检查离线模型…';
     render();
@@ -870,6 +1088,8 @@ window.addEventListener('offline', () => {
 });
 
 void (async () => {
+  const savedBenchmark = await getMeta<string>('last_ocr_benchmark');
+  if (savedBenchmark) lastBenchmarkText = savedBenchmark;
   if (session) {
     try {
       await reloadTasks();

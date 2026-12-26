@@ -10,7 +10,9 @@ import selfsigned from 'selfsigned';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const dataDir = path.join(__dirname, 'data');
+const dataDir = process.env.LEDGER_DATA_DIR
+  ? path.resolve(process.env.LEDGER_DATA_DIR)
+  : path.join(__dirname, 'data');
 const uploadDir = path.join(dataDir, 'uploads');
 const batchDir = path.join(dataDir, 'training_batches');
 const webDist = path.resolve(root, 'web_pwa', 'dist');
@@ -70,9 +72,38 @@ db.exec(`
     photo_path TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL,
     reviewed_at INTEGER,
-    reviewed_by INTEGER
+    reviewed_by INTEGER,
+    batch_id TEXT
+  );
+  CREATE TABLE IF NOT EXISTS training_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_id TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'queued',
+    sample_count INTEGER NOT NULL,
+    batch_path TEXT NOT NULL,
+    trigger_source TEXT NOT NULL DEFAULT 'automatic',
+    created_at INTEGER NOT NULL,
+    started_at INTEGER,
+    finished_at INTEGER,
+    message TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS ocr_benchmarks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    operator_name TEXT NOT NULL,
+    device_label TEXT NOT NULL,
+    user_agent TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    region_count INTEGER NOT NULL,
+    heap_before INTEGER,
+    heap_after INTEGER,
+    created_at INTEGER NOT NULL
   );
 `);
+const correctionColumns = db.prepare(`PRAGMA table_info(corrections)`).all();
+if (!correctionColumns.some((column) => column.name === 'batch_id')) {
+  db.exec(`ALTER TABLE corrections ADD COLUMN batch_id TEXT`);
+}
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -202,6 +233,56 @@ function parseJsonArray(value) {
   } catch {
     return [];
   }
+}
+
+function createTrainingBatch({ force = false, triggerSource = 'automatic' } = {}) {
+  const minimum = Number(process.env.LEDGER_TRAIN_BATCH_SIZE || 20);
+  const rows = db.prepare(`
+    SELECT * FROM corrections
+    WHERE status = 'approved' AND (batch_id IS NULL OR batch_id = '')
+    ORDER BY created_at ASC
+  `).all();
+  if (!rows.length) {
+    if (force) throw Object.assign(new Error('没有尚未进入批次的审核通过样本'), { status: 400 });
+    return null;
+  }
+  if (!force && rows.length < minimum) return null;
+
+  const batchId = `batch_${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}_${crypto.randomBytes(2).toString('hex')}`;
+  const dir = path.join(batchDir, batchId);
+  fs.mkdirSync(dir, { recursive: true });
+  const lines = rows.map((row) => ({
+    id: row.id,
+    taskId: row.task_id,
+    photoPath: row.photo_path,
+    original: JSON.parse(row.original_json),
+    corrected: JSON.parse(row.corrected_json),
+    changedFields: parseJsonArray(row.changed_fields_json),
+    operator: row.operator_name,
+    createdAt: Number(row.created_at),
+  }));
+  const target = path.join(dir, 'corrections.jsonl');
+  fs.writeFileSync(target, lines.map((line) => JSON.stringify(line)).join('\n') + '\n', 'utf8');
+  fs.writeFileSync(
+    path.join(dir, 'README.txt'),
+    '自动训练调度批次。必须先进入训练队列，再转换为固定字段数据集；独立测试达标后才能启用新模型。\n',
+    'utf8',
+  );
+  const update = db.prepare(`UPDATE corrections SET batch_id = ? WHERE id = ?`);
+  for (const row of rows) update.run(batchId, row.id);
+  db.prepare(`
+    INSERT INTO training_jobs(batch_id, status, sample_count, batch_path, trigger_source, created_at, message)
+    VALUES (?, 'queued', ?, ?, ?, ?, ?)
+  `).run(
+    batchId,
+    lines.length,
+    target,
+    triggerSource,
+    Date.now(),
+    `等待训练工作器执行：${target}`,
+  );
+  console.log(`[训练调度] 已创建批次 ${batchId}，样本 ${lines.length}，状态 queued`);
+  return { batchId, sampleCount: lines.length, path: target };
 }
 
 const mimeTypes = new Map([
@@ -525,6 +606,9 @@ async function handleApi(request, response, url) {
     if (!['approved', 'rejected', 'pending'].includes(body.status)) return sendError(response, 400, '状态不正确');
     db.prepare(`UPDATE corrections SET status = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?`)
       .run(body.status, Date.now(), user.id, decodeURIComponent(correctionMatch[1]));
+    if (body.status === 'approved') {
+      createTrainingBatch({ force: false, triggerSource: 'automatic_review' });
+    }
     response.writeHead(204);
     response.end();
     return;
@@ -532,25 +616,66 @@ async function handleApi(request, response, url) {
   if (pathname === '/api/admin/training-batches' && method === 'POST') {
     const user = requireUser(request, response, true);
     if (!user) return;
-    const rows = db.prepare(`SELECT * FROM corrections WHERE status = 'approved' ORDER BY created_at ASC`).all();
-    if (!rows.length) return sendError(response, 400, '没有审核通过的纠错样本');
-    const batchId = `batch_${new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}`;
-    const dir = path.join(batchDir, batchId);
-    fs.mkdirSync(dir, { recursive: true });
-    const lines = rows.map((row) => ({
-      id: row.id,
-      taskId: row.task_id,
-      photoPath: row.photo_path,
-      original: JSON.parse(row.original_json),
-      corrected: JSON.parse(row.corrected_json),
-      changedFields: parseJsonArray(row.changed_fields_json),
-      operator: row.operator_name,
+    const batch = createTrainingBatch({ force: true, triggerSource: 'admin_manual' });
+    sendJson(response, 201, batch);
+    return;
+  }
+  if (pathname === '/api/admin/training-jobs' && method === 'GET') {
+    const user = requireUser(request, response, true);
+    if (!user) return;
+    const rows = db.prepare(`SELECT * FROM training_jobs ORDER BY id DESC LIMIT 50`).all();
+    sendJson(response, 200, rows.map((row) => ({
+      id: Number(row.id),
+      batchId: row.batch_id,
+      status: row.status,
+      sampleCount: Number(row.sample_count),
+      batchPath: row.batch_path,
+      triggerSource: row.trigger_source,
       createdAt: Number(row.created_at),
-    }));
-    const target = path.join(dir, 'corrections.jsonl');
-    fs.writeFileSync(target, lines.map((line) => JSON.stringify(line)).join('\n') + '\n', 'utf8');
-    fs.writeFileSync(path.join(dir, 'README.txt'), '本批次需先转换为固定字段裁剪训练集，跑真实独立测试并达到门槛后才能启用模型。\n', 'utf8');
-    sendJson(response, 201, { batchId, sampleCount: lines.length, path: target });
+      message: row.message,
+    })));
+    return;
+  }
+  if (pathname === '/api/ocr-benchmarks' && method === 'POST') {
+    const user = requireUser(request, response);
+    if (!user) return;
+    const body = await readJson(request);
+    const duration = Math.max(0, Math.round(Number(body.durationMs || 0)));
+    const regions = Math.max(0, Math.round(Number(body.regionCount || 0)));
+    db.prepare(`
+      INSERT INTO ocr_benchmarks(
+        user_id, operator_name, device_label, user_agent, duration_ms, region_count,
+        heap_before, heap_after, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      user.id,
+      user.displayName || user.username,
+      String(body.deviceLabel || '未知设备'),
+      String(body.userAgent || ''),
+      duration,
+      regions,
+      body.heapBefore == null ? null : Number(body.heapBefore),
+      body.heapAfter == null ? null : Number(body.heapAfter),
+      Date.now(),
+    );
+    sendJson(response, 201, { saved: true });
+    return;
+  }
+  if (pathname === '/api/admin/ocr-benchmarks' && method === 'GET') {
+    const user = requireUser(request, response, true);
+    if (!user) return;
+    const rows = db.prepare(`SELECT * FROM ocr_benchmarks ORDER BY id DESC LIMIT 50`).all();
+    sendJson(response, 200, rows.map((row) => ({
+      id: Number(row.id),
+      operatorName: row.operator_name,
+      deviceLabel: row.device_label,
+      userAgent: row.user_agent,
+      durationMs: Number(row.duration_ms),
+      regionCount: Number(row.region_count),
+      heapBefore: row.heap_before == null ? null : Number(row.heap_before),
+      heapAfter: row.heap_after == null ? null : Number(row.heap_after),
+      createdAt: Number(row.created_at),
+    })));
     return;
   }
   const correctionPhotoMatch = pathname.match(/^\/api\/photos\/corrections\/([^/]+)$/);
@@ -574,6 +699,7 @@ const secureServer = https.createServer(
   },
   handleRequest,
 );
+createTrainingBatch({ force: false, triggerSource: 'startup_scan' });
 
 server.listen(port, '0.0.0.0', () => {
   console.log(`现场安检台账服务已启动：http://localhost:${port}`);

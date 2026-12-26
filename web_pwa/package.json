@@ -10,7 +10,8 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "onnxruntime-web": "^1.23.2"
+    "onnxruntime-web": "^1.23.2",
+    "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
