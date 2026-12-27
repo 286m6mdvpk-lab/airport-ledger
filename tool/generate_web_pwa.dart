@@ -186,6 +186,10 @@ void _configureHostedCanvasKit() {
       '''
   <script>
     (async function bootFlutter() {
+      const loading = document.querySelector('#loading');
+      if (loading) {
+        loading.textContent = '正在加载离线渲染组件（首次约 10–20 秒）…';
+      }
       const cdnBase = ${jsonEncode(cdnBase)};
       let canvasKitBase = 'canvaskit/';
       if (cdnBase) {
@@ -202,6 +206,9 @@ void _configureHostedCanvasKit() {
           }
         } catch (_) {
           // Fall back to the CanvasKit copy hosted by this site.
+          if (loading) {
+            loading.textContent = '当前网络较慢，正在从本站加载渲染组件…';
+          }
         } finally {
           clearTimeout(timer);
         }
@@ -225,10 +232,17 @@ void _configureHostedCanvasKit() {
         }
         try {
           await window.flutterCanvasKitLoaded;
+          for (let i = 0;
+               i < 240 && !document.querySelector('flt-glass-pane,flt-scene-host');
+               i += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          }
           const urls = performance.getEntriesByType('resource')
             .map((entry) => entry.name)
             .filter((url) => /canvaskit\\.(js|wasm)(?:\\?|\$)/.test(url));
           if (urls.length > 0 && 'serviceWorker' in navigator) {
+            const swUrl = new URL('flutter_service_worker.js', document.baseURI).href;
+            await navigator.serviceWorker.register(swUrl);
             const registration = await navigator.serviceWorker.ready;
             registration.active?.postMessage({
               type: 'cache-resources',
