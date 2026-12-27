@@ -20,7 +20,7 @@
 ```bash
 flutter build web --release --no-web-resources-cdn --base-href "/<repo-name>/"
 powershell -ExecutionPolicy Bypass -File tool/sync_web_main_runtime.ps1
-dart run tool/generate_web_pwa.dart
+dart tool/generate_web_pwa.dart
 ```
 
 工作流使用实际仓库名生成 `<repo-name>`，并检查 `index.html`、

@@ -102,6 +102,11 @@ bool _shouldPrecache(String path) {
   if (normalized == 'flutter_service_worker.js') {
     return false;
   }
+  // The entrypoint and large PDF font are cached after the UI becomes usable,
+  // so slow first-time downloads never block service-worker activation.
+  if (normalized == 'main.dart.js' || normalized.endsWith('/notosanssc-vf.ttf')) {
+    return false;
+  }
   if (normalized.endsWith('.map') ||
       normalized.endsWith('.symbols') ||
       normalized.endsWith('.deps')) {
@@ -178,8 +183,9 @@ self.addEventListener('fetch', (event) => {
   }
   const url = new URL(request.url);
   const isCanvasKit = /\\/canvaskit\\.(?:js|wasm)\$/.test(url.pathname);
+  const isRuntimeCdn = /\\/cdn_runtime\\/main\\.dart\\.js\$/.test(url.pathname);
   if (url.origin !== self.location.origin) {
-    if (!isCanvasKit) {
+    if (!isCanvasKit && !isRuntimeCdn) {
       // OCR and other configured HTTP APIs are never intercepted.
       return;
     }
@@ -330,7 +336,14 @@ void _configureHostedCanvasKit() {
           }
           const urls = performance.getEntriesByType('resource')
             .map((entry) => entry.name)
-            .filter((url) => /canvaskit\\.(js|wasm)(?:\\?|\$)/.test(url));
+            .filter((url) =>
+              /canvaskit\\.(js|wasm)(?:\\?|\$)/.test(url) ||
+              /main\\.dart\\.js(?:\\?|\$)/.test(url)
+            );
+          urls.push(new URL(
+            'assets/assets/fonts/NotoSansSC-VF.ttf',
+            document.baseURI
+          ).href);
           if (urls.length > 0 && 'serviceWorker' in navigator) {
             const swUrl = new URL('flutter_service_worker.js', document.baseURI).href;
             await navigator.serviceWorker.register(swUrl);
