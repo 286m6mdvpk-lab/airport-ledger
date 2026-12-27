@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
@@ -18,23 +20,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final ReminderService reminderService = ReminderService();
-  await reminderService.initialize();
   final ThemeController themeController = ThemeController();
-  await themeController.load();
-  await SoundEffectService.instance.initialize(
-    themeId: themeController.theme.assetId,
-  );
-  await SoundEffectService.instance.setEnabled(themeController.soundEnabled);
-  await SoundEffectService.instance.setHapticsEnabled(
-    themeController.hapticsEnabled,
-  );
   final AppVisionBackend visionBackend = AppVisionBackend.create();
   final TaskDao taskDao = TaskDao();
   final TaskRepository taskRepository = TaskRepository(taskDao);
   final AccountService accountService = AccountService(
     photoLoader: taskRepository.loadPhotos,
   );
-  await accountService.load();
   final TaskViewModel viewModel = TaskViewModel(
     taskDao: taskDao,
     visionApi: visionBackend.engine,
@@ -44,7 +36,6 @@ Future<void> main() async {
     repository: taskRepository,
     accountService: accountService,
   );
-  await viewModel.initialize();
 
   runApp(
     AirportLedgerApp(
@@ -54,6 +45,59 @@ Future<void> main() async {
       accountService: accountService,
     ),
   );
+  unawaited(
+    _initializeInBackground(
+      reminderService: reminderService,
+      themeController: themeController,
+      accountService: accountService,
+      viewModel: viewModel,
+    ),
+  );
+}
+
+Future<void> _initializeInBackground({
+  required ReminderService reminderService,
+  required ThemeController themeController,
+  required AccountService accountService,
+  required TaskViewModel viewModel,
+}) async {
+  // The Flutter shell is already visible before any plugin, network, database
+  // or audio initialization starts. Feedback initialization never blocks UI.
+  unawaited(
+    reminderService.initialize().catchError((Object _) => false),
+  );
+  unawaited(
+    themeController
+        .load()
+        .then((_) async {
+          try {
+            await SoundEffectService.instance
+                .initialize(themeId: themeController.theme.assetId)
+                .timeout(const Duration(seconds: 8));
+            await SoundEffectService.instance.setEnabled(
+              themeController.soundEnabled,
+            );
+            await SoundEffectService.instance.setHapticsEnabled(
+              themeController.hapticsEnabled,
+            );
+          } catch (_) {
+            // Audio is optional and must never delay the ledger.
+          }
+        })
+        .catchError((Object _) {}),
+  );
+  unawaited(accountService.load().catchError((Object _) {}));
+  try {
+    await viewModel.initialize().timeout(const Duration(seconds: 15));
+  } on TimeoutException {
+    viewModel.failInitialization(
+      const TaskOperationException('本地台账初始化超过 15 秒，请刷新页面重试'),
+    );
+  } catch (error) {
+    viewModel.failInitialization(
+      TaskOperationException('本地台账初始化失败：$error'),
+    );
+  }
 }
 
 class AirportLedgerApp extends StatefulWidget {

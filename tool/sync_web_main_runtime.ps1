@@ -4,7 +4,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $source = Join-Path $ProjectRoot 'build\web\main.dart.js'
-$target = Join-Path $ProjectRoot 'web\main.dart.js'
+$target = Join-Path $ProjectRoot 'cdn_runtime\main.dart.js'
 
 if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
   throw "未找到 $source，请先执行 flutter build web --release --no-web-resources-cdn。"

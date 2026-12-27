@@ -177,6 +177,12 @@ class TaskViewModel extends ChangeNotifier {
     }
   }
 
+  void failInitialization(Object error) {
+    _initializing = false;
+    _lastError = error.toString();
+    notifyListeners();
+  }
+
   Future<void> search(String query, {String? status}) async {
     _query = query.trim();
     _statusFilter = status;

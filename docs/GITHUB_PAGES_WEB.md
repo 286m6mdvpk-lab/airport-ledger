@@ -35,7 +35,7 @@ jsDelivr 资源，可用时加速国内网络首次启动；探测失败时自�
 
 `main.dart.js` 同样通过当前提交版本的 jsDelivr 地址加载，探测失败时回退到
 GitHub Pages 同源文件。发布前需将 `flutter build web` 生成的
-`build/web/main.dart.js` 同步到 `web/main.dart.js` 并提交，确保加速节点中的
+`build/web/main.dart.js` 同步到 `cdn_runtime/main.dart.js` 并提交，确保加速节点中的
 程序与 Pages 壳版本一致。
 
 ## 仓库一次性设置
