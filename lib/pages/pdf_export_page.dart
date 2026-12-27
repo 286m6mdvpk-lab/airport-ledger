@@ -248,10 +248,9 @@ class _PdfExportPageState extends State<PdfExportPage> {
   Widget build(BuildContext context) {
     final List<Task> tasks = _tasksInRange();
     final AppThemeSpec spec = AppThemeScope.of(context);
-    final bool darkPdf = spec.id == AppThemeId.spiderverse || spec.id == AppThemeId.eldenRing;
-    final Color pdfSurface = darkPdf ? const Color(0xFF1D2433) : spec.surface;
-    final Color pdfText = darkPdf ? Colors.white : spec.text;
-    final Color pdfMuted = darkPdf ? const Color(0xFFD2D9E6) : spec.muted;
+    final Color pdfSurface = spec.surface;
+    final Color pdfText = spec.text;
+    final Color pdfMuted = spec.muted;
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('合并导出 PDF')),

@@ -23,7 +23,7 @@ void main() {
     final ThemeController first = ThemeController(store: store);
     await first.load();
 
-    expect(first.themeId, AppThemeId.rose);
+    expect(first.themeId, AppThemeId.apple);
     expect(first.theme.label, 'Apple 原生风');
     expect(first.appearanceMode, AppAppearanceMode.system);
     expect(first.soundEnabled, isTrue);
@@ -35,7 +35,7 @@ void main() {
 
     final ThemeController reopened = ThemeController(store: store);
     await reopened.load();
-    expect(reopened.themeId, AppThemeId.rose);
+    expect(reopened.themeId, AppThemeId.apple);
     expect(reopened.appearanceMode, AppAppearanceMode.dark);
     expect(reopened.theme.assetId, 'apple');
     expect(reopened.theme.brightness, Brightness.dark);
@@ -56,6 +56,18 @@ void main() {
     expect(AppThemeSpec.rose.brightness, Brightness.light);
     expect(AppThemeSpec.appleDark.brightness, Brightness.dark);
     expect(AppThemeSpec.appleDark.id, AppThemeSpec.rose.id);
+    expect(AppThemeSpec.all, <AppThemeSpec>[AppThemeSpec.appleLight]);
+  });
+
+  test('legacy theme preferences migrate to Apple only', () async {
+    final _MemoryThemeStore store = _MemoryThemeStore();
+    store.values[ThemeController.themeKey] = 'minecraft';
+    final ThemeController controller = ThemeController(store: store);
+
+    await controller.load();
+
+    expect(controller.themeId, AppThemeId.apple);
+    expect(controller.theme.assetId, 'apple');
   });
 
   test('fixed cyber brand icons and launch pages exist at expected sizes', () {

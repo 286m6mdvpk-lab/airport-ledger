@@ -1,4 +1,4 @@
-"""Synthesize original offline UI feedback sounds for all five app themes.
+"""Synthesize the original offline Apple UI feedback sound pack.
 
 No external samples are used. Every WAV is generated from sine/FM/noise/percussion
 math and normalized with short fades to avoid clipping and speaker pops.
@@ -534,6 +534,7 @@ def minecraft_sound(effect: str) -> list[float]:
 
 
 SUBTLE_PROFILES = {
+    "apple": {"pitch": 1.00, "length": 1.00, "wave": "sine", "harmonic": 0.12, "tint": "clean"},
     "rose": {"pitch": 1.00, "length": 1.00, "wave": "sine", "harmonic": 0.12, "tint": "clean"},
     "sanrio": {"pitch": 1.035, "length": 0.96, "wave": "sine", "harmonic": 0.22, "tint": "bell"},
     "spiderverse": {"pitch": 0.965, "length": 0.92, "wave": "triangle", "harmonic": 0.06, "tint": "pluck"},
@@ -542,7 +543,7 @@ SUBTLE_PROFILES = {
 }
 
 
-def subtle_sound(effect: str, theme: str = "rose") -> list[float]:
+def subtle_sound(effect: str, theme: str = "apple") -> list[float]:
     """Restrained common UI language with small, recognizable theme tints."""
     profile = SUBTLE_PROFILES[theme]
     durations = {
@@ -695,18 +696,9 @@ def write_wave(path: Path, samples: list[float], target_peak: float = 0.82) -> N
         )
 
 
-GENERATORS = {
-    "rose": rose_sound,
-    "sanrio": sanrio_sound,
-    "spiderverse": spider_sound,
-    "elden": elden_sound,
-    "minecraft": minecraft_sound,
-}
-
-
 def main() -> None:
     generated = 0
-    for theme in GENERATORS:
+    for theme in ("apple",):
         for effect in EFFECTS:
             path = OUTPUT_ROOT / theme / f"{effect}.wav"
             write_wave(path, subtle_sound(effect, theme), target_peak=0.64)

@@ -81,15 +81,7 @@ class _TeachingModePageState extends State<TeachingModePage> {
     setState(() => _step = next);
   }
 
-  String _narrator(AppThemeId id) {
-    return switch (id) {
-      AppThemeId.rose => 'Apple 原生步骤卡',
-      AppThemeId.sanrio => '🎀 Kitty风白猫主讲',
-      AppThemeId.spiderverse => '🕷 格温风简笔导读',
-      AppThemeId.eldenRing => '📖 魔法学院书页 · 辉石法阵',
-      AppThemeId.minecraft => '◼ 末影人 & 🐉 末影龙对话框',
-    };
-  }
+  String _narrator() => 'Apple 原生步骤卡';
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +113,7 @@ class _TeachingModePageState extends State<TeachingModePage> {
                         const SizedBox(width: 9),
                         Expanded(
                           child: Text(
-                            _narrator(spec.id),
+                            _narrator(),
                             style: TextStyle(
                               color: spec.text,
                               fontWeight: FontWeight.w900,
@@ -140,9 +132,7 @@ class _TeachingModePageState extends State<TeachingModePage> {
                     ),
                     const SizedBox(height: 10),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        spec.id == AppThemeId.minecraft ? 0 : 8,
-                      ),
+                      borderRadius: BorderRadius.circular(8),
                       child: LinearProgressIndicator(
                         value: (_step + 1) / _steps.length,
                         minHeight: 8,
@@ -193,9 +183,7 @@ class _TeachingModePageState extends State<TeachingModePage> {
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
                                     color: spec.surfaceAlt,
-                                    borderRadius: BorderRadius.circular(
-                                      spec.id == AppThemeId.minecraft ? 0 : 10,
-                                    ),
+                                    borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
                                       color: spec.primary.withValues(alpha: 0.5),
                                     ),

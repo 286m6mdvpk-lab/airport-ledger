@@ -43,11 +43,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/audio/
-    - assets/audio/rose/
-    - assets/audio/sanrio/
-    - assets/audio/spiderverse/
-    - assets/audio/elden/
-    - assets/audio/minecraft/
     - assets/audio/apple/
     - assets/models/
     - assets/fonts/

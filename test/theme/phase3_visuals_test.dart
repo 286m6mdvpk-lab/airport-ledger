@@ -19,7 +19,7 @@ class _MemoryThemeStore implements ThemePreferenceStore {
 }
 
 void main() {
-  testWidgets('phase three scene art and avatars paint for every theme', (
+  testWidgets('Apple scene art and avatars paint in every scene', (
     WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -77,50 +77,6 @@ void main() {
           reason: '${spec.id.name}/${scene.name} painted with an exception',
         );
         expect(find.byType(ThemeTaskAvatar), findsNWidgets(4));
-      }
-    }
-  });
-
-  test('interactive desktop preview contains all themes and resolves sounds', () {
-    final File preview = File('preview/phase3_theme_preview.html');
-    expect(preview.existsSync(), isTrue);
-    final String html = preview.readAsStringSync();
-    for (final AppThemeSpec spec in AppThemeSpec.all) {
-      expect(html, contains(spec.id.name));
-    }
-    expect(html, contains('大法环'));
-    expect(html, contains('THWIP!'));
-    expect(html, contains('离线音效'));
-    expect(html, contains('data-screen="home"'));
-    expect(html, contains('data-screen="task"'));
-    expect(html, contains('data-screen="teaching"'));
-
-    const List<String> effects = <String>[
-      'new_task',
-      'notify',
-      'arrive',
-      'leave',
-      'edit_time',
-      'copy_sentence',
-      'scan_start',
-      'scan_ok',
-      'scan_fail',
-      'shutter',
-      'battery_ok',
-      'wechat_sent',
-      'pdf_done',
-      'warn_reset_delete',
-      'teach_next',
-      'teach_prev',
-      'theme_switch',
-    ];
-    for (final AppThemeSpec spec in AppThemeSpec.all) {
-      for (final String effect in effects) {
-        expect(
-          File('assets/audio/${spec.assetId}/$effect.wav').existsSync(),
-          isTrue,
-          reason: '${spec.id.name}/$effect.wav',
-        );
       }
     }
   });

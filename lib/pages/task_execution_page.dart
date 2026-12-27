@@ -678,9 +678,7 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
   Widget _topFixed(Task task) {
     final AppThemeSpec spec = AppThemeScope.of(context);
     return Material(
-      color: spec.surface.withValues(
-        alpha: spec.id == AppThemeId.eldenRing ? 0.92 : 0.97,
-      ),
+      color: spec.surface.withValues(alpha: 0.97),
       elevation: 2,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),

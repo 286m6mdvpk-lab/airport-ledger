@@ -5,14 +5,7 @@ import 'package:airport_ledger/services/sound_effect_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final List<String> themes = <String>[
-    'rose',
-    'sanrio',
-    'spiderverse',
-    'elden',
-    'minecraft',
-    'apple',
-  ];
+  final List<String> themes = <String>['apple'];
   final List<UiSoundEffect> effects = UiSoundEffect.values
       .where((UiSoundEffect effect) => !effect.isLegacy)
       .toList(growable: false);
@@ -55,21 +48,16 @@ void main() {
     }
   });
 
-  test('restrained UI sounds keep audible per-theme differentiation', () {
-    for (final UiSoundEffect effect in effects) {
-      final List<int> reference = File(
-        'assets/audio/rose/${effect.fileName}.wav',
-      ).readAsBytesSync();
-      for (final String theme in themes.skip(1)) {
-        final List<int> current = File(
-          'assets/audio/$theme/${effect.fileName}.wav',
-        ).readAsBytesSync();
-        expect(
-          current,
-          isNot(orderedEquals(reference)),
-          reason: '$theme/${effect.fileName}.wav needs a subtle theme tint',
-        );
-      }
-    }
+  test('only the Apple sound pack is shipped', () {
+    final Directory audioRoot = Directory('assets/audio');
+    final List<String> themedDirectories = audioRoot
+        .listSync()
+        .whereType<Directory>()
+        .map(
+          (Directory entry) =>
+              entry.uri.pathSegments.lastWhere((String segment) => segment.isNotEmpty),
+        )
+        .toList(growable: false);
+    expect(themedDirectories, <String>['apple']);
   });
 }

@@ -166,13 +166,14 @@ class SoundEffectService extends ChangeNotifier {
   SoundEffectService({UiSoundBackend? backend}) : _backend = backend ?? AudioPlayersSoundBackend();
 
   static final SoundEffectService instance = SoundEffectService();
+  static const String supportedThemeId = 'apple';
 
   final UiSoundBackend _backend;
   bool _ready = false;
   bool _enabled = true;
   bool _hapticsEnabled = true;
   double _volume = 0.72;
-  String _themeId = 'rose';
+  String _themeId = 'apple';
 
   bool get enabled => _enabled;
   bool get hapticsEnabled => _hapticsEnabled;
@@ -180,10 +181,10 @@ class SoundEffectService extends ChangeNotifier {
   double get volume => _volume;
   String get themeId => _themeId;
 
-  Future<void> initialize({String themeId = 'rose'}) async {
-    _themeId = themeId;
+  Future<void> initialize({String themeId = supportedThemeId}) async {
+    _themeId = supportedThemeId;
     try {
-      await _backend.initialize(themeId);
+      await _backend.initialize(supportedThemeId);
       _ready = true;
     } catch (_) {
       _ready = false;
@@ -192,15 +193,17 @@ class SoundEffectService extends ChangeNotifier {
   }
 
   Future<void> loadTheme(String themeId) async {
-    if (_themeId == themeId && _ready) {
+    // Only the Apple sound pack ships with the current product. Legacy theme
+    // identifiers are accepted for compatibility but normalize to Apple.
+    if (_themeId == supportedThemeId && _ready) {
       return;
     }
-    _themeId = themeId;
+    _themeId = supportedThemeId;
     try {
       if (!_ready) {
-        await _backend.initialize(themeId);
+        await _backend.initialize(supportedThemeId);
       } else {
-        await _backend.loadTheme(themeId);
+        await _backend.loadTheme(supportedThemeId);
       }
       _ready = true;
     } catch (_) {

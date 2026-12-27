@@ -42,36 +42,36 @@ void main() {
     expect(service.hapticsEnabled, isTrue);
   });
 
-  test('preloads selected theme and plays themed effect', () async {
+  test('preloads the Apple sound pack and plays its effect', () async {
     final _SoundBackendFake backend = _SoundBackendFake();
     final SoundEffectService service = SoundEffectService(backend: backend);
 
-    await service.initialize(themeId: 'rose');
+    await service.initialize();
     await service.play(UiSoundEffect.newTask, haptic: false);
 
     expect(service.ready, isTrue);
     expect(backend.initializeCount, 1);
-    expect(backend.themes, <String>['rose']);
+    expect(backend.themes, <String>['apple']);
     expect(backend.played, <UiSoundEffect>[UiSoundEffect.newTask]);
   });
 
-  test('theme switch loads matching sound pack', () async {
+  test('legacy theme identifiers normalize to the Apple sound pack', () async {
     final _SoundBackendFake backend = _SoundBackendFake();
     final SoundEffectService service = SoundEffectService(backend: backend);
-    await service.initialize(themeId: 'rose');
+    await service.initialize();
 
     await service.loadTheme('minecraft');
     await service.play(UiSoundEffect.themeSwitch, haptic: false);
 
-    expect(service.themeId, 'minecraft');
-    expect(backend.themes, <String>['rose', 'minecraft']);
+    expect(service.themeId, 'apple');
+    expect(backend.themes, <String>['apple']);
     expect(backend.played.last, UiSoundEffect.themeSwitch);
   });
 
   test('global mute prevents playback and backend failure never throws', () async {
     final _SoundBackendFake backend = _SoundBackendFake()..throwOnPlay = true;
     final SoundEffectService service = SoundEffectService(backend: backend);
-    await service.initialize(themeId: 'sanrio');
+    await service.initialize();
 
     await expectLater(
       service.play(UiSoundEffect.scanOk, haptic: false),
