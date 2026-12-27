@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'db/task_dao.dart';
 import 'pages/home_page.dart';
 import 'platform/app_vision_backend.dart';
+import 'repositories/task_repository.dart';
+import 'services/account_service.dart';
 import 'services/clipboard_service.dart';
 import 'services/photo_storage.dart';
 import 'services/reminder_service.dart';
@@ -27,12 +29,20 @@ Future<void> main() async {
     themeController.hapticsEnabled,
   );
   final AppVisionBackend visionBackend = AppVisionBackend.create();
+  final TaskDao taskDao = TaskDao();
+  final TaskRepository taskRepository = TaskRepository(taskDao);
+  final AccountService accountService = AccountService(
+    photoLoader: taskRepository.loadPhotos,
+  );
+  await accountService.load();
   final TaskViewModel viewModel = TaskViewModel(
-    taskDao: TaskDao(),
+    taskDao: taskDao,
     visionApi: visionBackend.engine,
     reminderService: reminderService,
     photoStorage: PhotoStorage(),
     clipboardWriter: const SystemClipboardWriter(),
+    repository: taskRepository,
+    accountService: accountService,
   );
   await viewModel.initialize();
 
@@ -41,6 +51,7 @@ Future<void> main() async {
       viewModel: viewModel,
       themeController: themeController,
       offlineModelAvailable: visionBackend.isModelAvailable,
+      accountService: accountService,
     ),
   );
 }
@@ -51,11 +62,13 @@ class AirportLedgerApp extends StatefulWidget {
     required this.viewModel,
     required this.themeController,
     this.offlineModelAvailable,
+    this.accountService,
   });
 
   final TaskViewModel viewModel;
   final ThemeController themeController;
   final Future<bool> Function()? offlineModelAvailable;
+  final AccountService? accountService;
 
   @override
   State<AirportLedgerApp> createState() => _AirportLedgerAppState();
@@ -114,6 +127,7 @@ class _AirportLedgerAppState extends State<AirportLedgerApp> with WidgetsBinding
             home: HomePage(
               viewModel: widget.viewModel,
               offlineModelAvailable: widget.offlineModelAvailable,
+              accountService: widget.accountService,
             ),
           ),
         );

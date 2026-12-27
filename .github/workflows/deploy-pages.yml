@@ -44,6 +44,7 @@ jobs:
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           flutter build web --release --no-web-resources-cdn --base-href "/${REPO_NAME}/"
           export CANVASKIT_CDN_BASE="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@c526073771a47b2b789ff968e0472c8fcaece67c/web/canvaskit/"
+          export MAIN_JS_CDN_URL="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${GITHUB_SHA}/web/main.dart.js"
           dart run tool/generate_web_pwa.dart
 
       - name: Verify PWA and Web SQLite assets
@@ -53,6 +54,7 @@ jobs:
           test -f build/web/manifest.json
           test -f build/web/sqlite3.wasm
           test -f build/web/sqflite_sw.js
+          test -f web/main.dart.js
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

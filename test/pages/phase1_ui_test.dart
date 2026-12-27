@@ -69,6 +69,16 @@ void main() {
     expect(find.byKey(const Key('new-task-button')), findsOneWidget);
     expect(find.text('合并导出PDF'), findsOneWidget);
     expect(find.text('教学模式'), findsOneWidget);
+    expect(
+      find.byKey(ValueKey<String>('task-unwithdrawn-${vm.task!.id}')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey<String>('task-ungrouped-${vm.task!.id}')),
+      findsOneWidget,
+    );
+    expect(find.text('未撤岗'), findsWidgets);
+    expect(find.text('未发群'), findsWidgets);
     expect(vm.task!.fields.gate, '');
     expect(tester.takeException(), isNull);
 

@@ -32,6 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/tmp/
 
 # Native build caches generated inside the pinned OCR plugin.
 /third_party/flutter_paddle_ocr_v5/.dart_tool/

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/task.dart';
+import '../services/account_service.dart';
 import '../services/ledger_builder.dart';
 import '../services/sound_effect_service.dart';
 import '../theme/app_themes.dart';
@@ -10,6 +11,7 @@ import '../view_models/task_view_model.dart';
 import '../widgets/manual_copy_sentence_field.dart';
 import '../widgets/top_toast.dart';
 import 'group_share_page.dart';
+import 'account_page.dart';
 import 'pdf_export_page.dart';
 import 'settings_page.dart';
 import 'task_execution_page.dart';
@@ -20,10 +22,12 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.offlineModelAvailable,
+    this.accountService,
   });
 
   final TaskViewModel viewModel;
   final Future<bool> Function()? offlineModelAvailable;
+  final AccountService? accountService;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -366,6 +370,23 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _openAccount() async {
+    final AccountService? service = widget.accountService;
+    if (service == null) {
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) {
+          return AccountPage(accountService: service);
+        },
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _toggleSound() async {
     final ThemeController? controller = AppThemeScope.controllerOf(context);
     if (controller == null) {
@@ -505,6 +526,17 @@ class _HomePageState extends State<HomePage> {
                         : Icons.volume_off_outlined,
                   ),
                 ),
+                if (widget.accountService != null)
+                  IconButton(
+                    key: const Key('account-button'),
+                    tooltip: widget.accountService!.isLoggedIn ? '我的账号' : '账号登录',
+                    onPressed: _openAccount,
+                    icon: Icon(
+                      widget.accountService!.isLoggedIn
+                          ? Icons.account_circle
+                          : Icons.account_circle_outlined,
+                    ),
+                  ),
                 IconButton(
                   tooltip: '设置与诊断',
                   onPressed: _openSettings,
@@ -756,10 +788,30 @@ class _TaskCard extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: <Widget>[
+                              _FlagBadge(
+                                key: ValueKey<String>(
+                                  'task-${task.isWithdrawn ? 'withdrawn' : 'unwithdrawn'}-${task.id}',
+                                ),
+                                label: task.isWithdrawn ? '已撤岗' : '未撤岗',
+                                color: task.isWithdrawn ? spec.success : spec.danger,
+                              ),
+                              _FlagBadge(
+                                key: ValueKey<String>(
+                                  'task-${task.sentToGroup ? 'grouped' : 'ungrouped'}-${task.id}',
+                                ),
+                                label: task.sentToGroup ? '已发群' : '未发群',
+                                color: task.sentToGroup ? spec.success : spec.danger,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
                           Text(
-                            '${task.fields.taskType} · ${task.statusLabel}'
-                            '${task.sentToGroup ? ' · 已发群' : ''}',
+                            '${task.fields.taskType} · ${task.statusLabel}',
                             style: TextStyle(
                               fontSize: 12,
                               color: spec.muted,
@@ -820,6 +872,37 @@ class _TaskCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FlagBadge extends StatelessWidget {
+  const _FlagBadge({
+    super.key,
+    required this.label,
+    required this.color,
+  });
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.65)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );

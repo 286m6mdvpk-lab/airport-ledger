@@ -8,6 +8,7 @@ import '../db/task_dao.dart';
 import '../models/gate_selection.dart';
 import '../models/task.dart';
 import '../repositories/task_repository.dart';
+import '../services/account_service.dart';
 import '../services/battery_recognition_service.dart';
 import '../services/clipboard_service.dart';
 import '../services/gallery_saver_service.dart';
@@ -64,6 +65,7 @@ class TaskViewModel extends ChangeNotifier {
     GallerySaver? gallerySaver,
     BatteryCandidateRecognizer? batteryRecognizer,
     TaskRepository? repository,
+    this.accountService,
   }) : _repository = repository ?? TaskRepository(taskDao),
        shareGateway = shareGateway ?? const SystemGroupShareGateway(),
        gallerySaver = gallerySaver ?? const GalGallerySaver(),
@@ -86,6 +88,7 @@ class TaskViewModel extends ChangeNotifier {
   final GallerySaver gallerySaver;
   final BatteryCandidateRecognizer? batteryRecognizer;
   final TaskRepository _repository;
+  final AccountService? accountService;
 
   List<Task> _tasks = const <Task>[];
   List<Task> _statsTasks = const <Task>[];
@@ -1133,6 +1136,23 @@ class TaskViewModel extends ChangeNotifier {
       _taskAuditLogs = await _repository.loadAuditLogs(next.id);
     }
     notifyListeners();
+    unawaited(_syncCompletedTask(next));
+  }
+
+  Future<void> _syncCompletedTask(Task task) async {
+    final AccountService? service = accountService;
+    if (service == null || !service.isLoggedIn) {
+      return;
+    }
+    try {
+      await service.syncTaskIfNeeded(task);
+    } catch (error) {
+      await _recordDiagnostic(
+        taskId: task.id,
+        category: 'account_sync',
+        message: error.toString(),
+      );
+    }
   }
 
   Future<void> _reloadLists({String? selectId}) async {

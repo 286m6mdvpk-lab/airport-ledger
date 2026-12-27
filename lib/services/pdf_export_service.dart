@@ -79,8 +79,8 @@ class PdfExportService {
       final String signatureDate = fields.flightDate.trim();
       document.addPage(
         pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.fromLTRB(38, 42, 38, 38),
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: const pw.EdgeInsets.fromLTRB(42, 28, 42, 22),
           build: (pw.Context context) {
             return pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -94,19 +94,19 @@ class PdfExportService {
                     ),
                   ),
                 ),
-                pw.SizedBox(height: 8),
+                pw.SizedBox(height: 5),
                 pw.Container(height: 1, color: PdfColors.black),
-                pw.SizedBox(height: 10),
+                pw.SizedBox(height: 8),
                 pw.Center(
                   child: pw.Text(
                     '登机口行李延伸服务签单',
                     style: pw.TextStyle(
-                      fontSize: 16,
+                      fontSize: 17,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                 ),
-                pw.SizedBox(height: 12),
+                pw.SizedBox(height: 10),
                 pw.Table(
                   border: pw.TableBorder.all(color: PdfColors.black, width: .8),
                   columnWidths: const <int, pw.TableColumnWidth>{
@@ -121,24 +121,24 @@ class PdfExportService {
                   children: <pw.TableRow>[
                     pw.TableRow(
                       children: <pw.Widget>[
-                        _formCell('航司名称', header: true),
-                        _formCell('航班日期', header: true),
-                        _formCell('航班号', header: true),
-                        _formCell('机号', header: true),
-                        _formCell('登机口', header: true),
-                        _formCell('服务行李件数', header: true),
-                        _formCell('保障人员人数', header: true),
+                        _formCell('', header: true, height: 56),
+                        _formCell('航班日期', header: true, height: 56),
+                        _formCell('航班号', header: true, height: 56),
+                        _formCell('机号', header: true, height: 56),
+                        _formCell('登机口', header: true, height: 56),
+                        _formCell('服务行李\n件数', header: true, height: 56),
+                        _formCell('保障人员\n人数', header: true, height: 56),
                       ],
                     ),
                     pw.TableRow(
                       children: <pw.Widget>[
-                        _formCell(fields.airline, height: 58, fontSize: 11),
-                        _formCell(fields.flightDate, height: 58, fontSize: 11),
-                        _formCell(fields.flightNo, height: 58, fontSize: 11),
-                        _formCell(fields.aircraftNo, height: 58, fontSize: 11),
-                        _formCell(fields.gate, height: 58, fontSize: 11),
-                        _formCell(baggage, height: 58, fontSize: 14),
-                        _formCell(staff, height: 58, fontSize: 14),
+                        _formCell(fields.airline, height: 70, fontSize: 13),
+                        _formCell(fields.flightDate, height: 70, fontSize: 13),
+                        _formCell(fields.flightNo, height: 70, fontSize: 14),
+                        _formCell(fields.aircraftNo, height: 70, fontSize: 14),
+                        _formCell(fields.gate, height: 70, fontSize: 14),
+                        _formCell(baggage, height: 70, fontSize: 16),
+                        _formCell(staff, height: 70, fontSize: 16),
                       ],
                     ),
                   ],
@@ -160,23 +160,23 @@ class PdfExportService {
                       children: <pw.Widget>[
                         _formCell(
                           '服务方工作人员签字\n（安检）',
-                          height: 92,
-                          fontSize: 8,
+                          height: 82,
+                          fontSize: 9,
                         ),
                         _signatureCell(
                           inspectors,
                           signatureDate,
-                          height: 92,
+                          height: 82,
                         ),
                         _formCell(
                           '服务方工作人员签字\n（仅限地服公司代理航班）',
-                          height: 92,
-                          fontSize: 8,
+                          height: 82,
+                          fontSize: 9,
                         ),
                         _signatureCell(
                           fields.groundStaff,
                           '',
-                          height: 92,
+                          height: 82,
                         ),
                       ],
                     ),
@@ -200,7 +200,7 @@ class PdfExportService {
                         _formCell(
                           '承运方代表签字',
                           height: 78,
-                          fontSize: 8,
+                          fontSize: 9,
                         ),
                         _signatureCell(
                           fields.carrierRep,
@@ -213,12 +213,33 @@ class PdfExportService {
                     ),
                   ],
                 ),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  '说明：\n1. 此表格一式两份；\n2. 服务方需据实填写，承运方代表应核对后签字确认。',
-                  style: const pw.TextStyle(
-                    fontSize: 8,
-                    lineSpacing: 2.5,
+                pw.Container(
+                  decoration: const pw.BoxDecoration(
+                    border: pw.Border(
+                      left: pw.BorderSide(
+                        color: PdfColors.black,
+                        width: .8,
+                      ),
+                      right: pw.BorderSide(
+                        color: PdfColors.black,
+                        width: .8,
+                      ),
+                      bottom: pw.BorderSide(
+                        color: PdfColors.black,
+                        width: .8,
+                      ),
+                    ),
+                  ),
+                  padding: const pw.EdgeInsets.fromLTRB(6, 4, 6, 4),
+                  child: pw.Text(
+                    '说明：\n'
+                    '1. 此表格一式两份；\n'
+                    '2. 服务方需据实填写，承运方代表应核对后签字确认。',
+                    style: const pw.TextStyle(
+                      fontSize: 9,
+                      lineSpacing: 2.5,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
                   ),
                 ),
                 pw.Spacer(),
@@ -226,12 +247,12 @@ class PdfExportService {
                   child: pw.Text(
                     '（航司留存联）',
                     style: pw.TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                 ),
-                pw.SizedBox(height: 18),
+                pw.SizedBox(height: 8),
               ],
             );
           },
@@ -256,7 +277,7 @@ class PdfExportService {
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(
           fontSize: header ? 8 : fontSize,
-          fontWeight: header ? pw.FontWeight.bold : pw.FontWeight.normal,
+          fontWeight: pw.FontWeight.bold,
           lineSpacing: 2.2,
         ),
       ),
@@ -285,7 +306,10 @@ class PdfExportService {
           pw.SizedBox(height: 5),
           pw.Text(
             '签字日期：${date.trim()}',
-            style: const pw.TextStyle(fontSize: 7.5),
+            style: pw.TextStyle(
+              fontSize: 8,
+              fontWeight: pw.FontWeight.bold,
+            ),
           ),
         ],
       ),

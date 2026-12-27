@@ -26,7 +26,6 @@ class PdfExportPage extends StatefulWidget {
 class _PdfExportPageState extends State<PdfExportPage> {
   late DateTimeRange _range;
   late Set<String> _selectedTaskIds;
-  final Set<int> _excludedPhotoIds = <int>{};
   Map<String, List<TaskPhoto>> _photos = <String, List<TaskPhoto>>{};
   bool _loading = true;
   bool _exporting = false;
@@ -194,32 +193,10 @@ class _PdfExportPageState extends State<PdfExportPage> {
         : null;
     setState(() => _exporting = true);
     try {
-      late final Uint8List bytes;
-      late final int pageCount;
-      if (kIsWeb) {
-        final List<TaskPhoto> selectedPhotos = PdfPagePlanner.selectSignPhotos(
-          tasks: selectedTasks,
-          photos: _photos.values.expand((List<TaskPhoto> items) => items).toList(growable: false),
-          selectedTaskIds: selectedTasks.map((Task task) => task.id).toSet(),
-          excludedPhotoIds: _excludedPhotoIds,
-        );
-        if (selectedPhotos.isEmpty) {
-          throw StateError('所选任务没有可用签单照片');
-        }
-        bytes = await widget.pdfService.buildPdfBytes(
-          selectedPhotos
-              .map((TaskPhoto photo) => photo.path)
-              .toList(
-                growable: false,
-              ),
-        );
-        pageCount = selectedPhotos.length;
-      } else {
-        bytes = await widget.pdfService.buildStructuredPdfBytes(
-          selectedTasks,
-        );
-        pageCount = selectedTasks.length;
-      }
+      final Uint8List bytes = await widget.pdfService.buildStructuredPdfBytes(
+        selectedTasks,
+      );
+      final int pageCount = selectedTasks.length;
       await widget.pdfService.deliverPdf(
         bytes,
         sharePositionOrigin: origin,
@@ -230,7 +207,7 @@ class _PdfExportPageState extends State<PdfExportPage> {
       if (mounted) {
         TopToast.show(
           context,
-          kIsWeb ? '签单合并 PDF 已下载，共 $pageCount 页' : '结构化 PDF 已生成，共 $pageCount 页',
+          kIsWeb ? '签单 PDF 已下载，共 $pageCount 页' : '结构化 PDF 已生成，共 $pageCount 页',
         );
       }
     } catch (error) {
@@ -350,10 +327,7 @@ class _PdfExportPageState extends State<PdfExportPage> {
       selectedTaskIds: <String>{task.id},
     );
     final TaskPhoto? preferredPhoto = preferred.isEmpty ? null : preferred.first;
-    final TaskPhoto? chosen =
-        preferredPhoto != null && !_excludedPhotoIds.contains(preferredPhoto.id)
-        ? preferredPhoto
-        : null;
+    final TaskPhoto? chosen = preferredPhoto;
     final bool selected = _selectedTaskIds.contains(task.id);
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
@@ -374,23 +348,6 @@ class _PdfExportPageState extends State<PdfExportPage> {
                 });
               },
             ),
-            if (preferredPhoto != null)
-              Tooltip(
-                message: chosen != null ? '本次包含该签单照片' : '本次取消该签单照片',
-                child: Checkbox(
-                  key: Key('pdf-photo-include-${preferredPhoto.id}'),
-                  value: chosen != null,
-                  onChanged: (bool? value) {
-                    setState(() {
-                      if (value ?? false) {
-                        _excludedPhotoIds.remove(preferredPhoto.id);
-                      } else {
-                        _excludedPhotoIds.add(preferredPhoto.id);
-                      }
-                    });
-                  },
-                ),
-              ),
             if (chosen != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),

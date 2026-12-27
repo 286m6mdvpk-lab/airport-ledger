@@ -509,14 +509,20 @@ async function handleApi(request, response, url) {
       ? db.prepare(`
           SELECT t.*, u.username, u.display_name FROM tasks t
           JOIN users u ON u.id = t.owner_id
-          WHERE t.submitted = 1 ORDER BY t.received_at DESC
+          ORDER BY t.received_at DESC
         `).all()
       : db.prepare(`
           SELECT t.*, u.username, u.display_name FROM tasks t
           JOIN users u ON u.id = t.owner_id
           WHERE t.owner_id = ? ORDER BY t.updated_at DESC
         `).all(user.id);
-    sendJson(response, 200, rows.map(readTask));
+    const tasks = rows.map(readTask).sort((a, b) => {
+      const dateA = Number(a.notifyTime || a.createdAt || 0);
+      const dateB = Number(b.notifyTime || b.createdAt || 0);
+      if (dateB !== dateA) return dateB - dateA;
+      return Number(b.updatedAt || 0) - Number(a.updatedAt || 0);
+    });
+    sendJson(response, 200, tasks);
     return;
   }
   const taskMatch = pathname.match(/^\/api\/tasks\/([^/]+)$/);
@@ -531,18 +537,25 @@ async function handleApi(request, response, url) {
     if (existing && Number(existing.owner_id) !== user.id && user.role !== 'admin') {
       return sendError(response, 403, '不能修改其他账号的任务');
     }
-    if (!task.leaveTime || !task.submitted) return sendError(response, 400, '只同步已完成并提交的完整单');
     const ownerId = existing ? Number(existing.owner_id) : user.id;
-    const storedTask = { ...task, ownerId, submitted: true, updatedAt: task.updatedAt || Date.now() };
+    const submitted = Boolean(task.leaveTime);
+    const storedTask = { ...task, ownerId, submitted, updatedAt: task.updatedAt || Date.now() };
     db.prepare(`
       INSERT INTO tasks(id, owner_id, submitted, task_json, updated_at, received_at)
-      VALUES (?, ?, 1, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         task_json = excluded.task_json,
         updated_at = excluded.updated_at,
         received_at = excluded.received_at,
-        submitted = 1
-    `).run(taskId, ownerId, JSON.stringify(storedTask), storedTask.updatedAt, Date.now());
+        submitted = excluded.submitted
+    `).run(
+      taskId,
+      ownerId,
+      submitted ? 1 : 0,
+      JSON.stringify(storedTask),
+      storedTask.updatedAt,
+      Date.now(),
+    );
     const photos = Array.isArray(body.photos) ? body.photos : [];
     for (const photo of photos) {
       if (!photo?.id || !photo?.dataUrl) continue;

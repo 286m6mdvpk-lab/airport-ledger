@@ -83,7 +83,7 @@ void main() {
     }
   });
 
-  testWidgets('teaching mode has seven steps, previous, next and skip', (
+  testWidgets('interactive teaching follows the seven real operations in order', (
     WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -97,29 +97,67 @@ void main() {
 
     expect(find.text('1 / 7'), findsOneWidget);
     expect(find.text('01'), findsOneWidget);
-    expect(find.text('新建任务并选择机位'), findsOneWidget);
-    expect(find.byKey(const Key('teaching-prev')), findsOneWidget);
+    expect(find.text('新建任务'), findsOneWidget);
 
-    for (int step = 1; step < 7; step += 1) {
-      await tester.tap(find.byKey(const Key('teaching-next')));
-      await tester.pumpAndSettle();
-      expect(find.text('${step + 1} / 7'), findsOneWidget);
-      expect(
-        find.text('${step + 1}'.padLeft(2, '0')),
-        findsOneWidget,
-      );
-      if (step == 1) {
-        expect(find.text('记录通知时间'), findsOneWidget);
-      }
-      if (step == 2) {
-        expect(find.text('记录到场并自动复制短句'), findsOneWidget);
-      }
-    }
-    expect(find.text('统计与 PDF 导出'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('teaching-action-new-task')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 7'), findsOneWidget);
+    expect(find.text('选择机位'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('teaching-gate-step-10')));
+    await tester.tap(find.byKey(const Key('teaching-gate-suffix-A')));
+    await tester.pump();
+    expect(find.textContaining('572A'), findsWidgets);
+    await tester.tap(find.byKey(const Key('teaching-action-confirm-gate')));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 7'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('teaching-prev')));
+    await tester.tap(find.byKey(const Key('teaching-action-notify')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 / 7'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('teaching-action-arrive')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    expect(find.text('5 / 7'), findsOneWidget);
+    expect(find.textContaining('到场短句：'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('teaching-action-recognize')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('CZ3561'), findsWidgets);
+    await tester.tap(
+      find.byKey(const Key('teaching-action-confirm-recognition')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('6 / 7'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('teaching-action-baggage')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('teaching-action-battery')));
+    await tester.pumpAndSettle();
+    expect(find.text('7 / 7'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const Key('teaching-action-withdraw')),
+    );
+    await tester.tap(find.byKey(const Key('teaching-action-withdraw')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const Key('teaching-action-share')),
+    );
+    await tester.tap(find.byKey(const Key('teaching-action-share')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('已发送'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('teaching-action-pdf')));
+    await tester.tap(find.byKey(const Key('teaching-action-pdf')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('teaching-completed')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
 
     await tester.tap(find.byKey(const Key('teaching-skip')));
     await tester.pumpAndSettle();

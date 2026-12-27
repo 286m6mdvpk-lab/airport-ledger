@@ -19,6 +19,7 @@
 
 ```bash
 flutter build web --release --no-web-resources-cdn --base-href "/<repo-name>/"
+powershell -ExecutionPolicy Bypass -File tool/sync_web_main_runtime.ps1
 dart run tool/generate_web_pwa.dart
 ```
 
@@ -31,6 +32,11 @@ CanvasKit 采用“固定提交版本的 jsDelivr + 本站回退”策略：构�
 jsDelivr 资源，可用时加速国内网络首次启动；探测失败时自动改用 GitHub Pages
 同源的 `canvaskit/`。实际使用到的 CanvasKit JS/WASM 会在启动后写入 PWA 缓存，
 后续可离线启动；Service Worker 安装阶段不再重复下载全部浏览器变体。
+
+`main.dart.js` 同样通过当前提交版本的 jsDelivr 地址加载，探测失败时回退到
+GitHub Pages 同源文件。发布前需将 `flutter build web` 生成的
+`build/web/main.dart.js` 同步到 `web/main.dart.js` 并提交，确保加速节点中的
+程序与 Pages 壳版本一致。
 
 ## 仓库一次性设置
 

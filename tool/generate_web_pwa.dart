@@ -13,6 +13,8 @@ void main() {
     exitCode = 2;
     return;
   }
+  _removeUnusedNativeModels(webRoot);
+  _removeUnusedCanvasKitVariants(webRoot);
 
   final String rootPath = webRoot.absolute.path.replaceAll('\\', '/');
   final List<String> files =
@@ -38,6 +40,61 @@ void main() {
     'Generated offline PWA worker with ${files.length} precached files '
     '($version).',
   );
+}
+
+void _removeUnusedNativeModels(Directory webRoot) {
+  // PP-OCRv5 ONNX files are bundled for Android/iOS. Flutter Web calls the
+  // configured HTTP OCR endpoint, so shipping the 40+ MB native models in the
+  // Pages artifact only slows deployment and first-load caching.
+  final Directory models = Directory(
+    '${webRoot.path.replaceAll('\\', '/')}/assets/assets/models',
+  );
+  if (models.existsSync()) {
+    models.deleteSync(recursive: true);
+  }
+}
+
+void _removeUnusedCanvasKitVariants(Directory webRoot) {
+  final Directory canvasKit = Directory(
+    '${webRoot.path.replaceAll('\\', '/')}/canvaskit',
+  );
+  if (!canvasKit.existsSync()) {
+    return;
+  }
+  const Set<String> keep = <String>{
+    'canvaskit.js',
+    'canvaskit.wasm',
+    'chromium/canvaskit.js',
+    'chromium/canvaskit.wasm',
+  };
+  for (final FileSystemEntity entity in canvasKit.listSync()) {
+    final String relative = entity.path
+        .substring(canvasKit.path.length)
+        .replaceAll('\\', '/')
+        .replaceFirst(RegExp(r'^/+'), '');
+    if (entity is File && keep.contains(relative)) {
+      continue;
+    }
+    if (entity is Directory && relative == 'chromium') {
+      for (final FileSystemEntity child in entity.listSync()) {
+        final String childRelative = '$relative/${child.uri.pathSegments.last}';
+        if (child is File && keep.contains(childRelative)) {
+          continue;
+        }
+        if (child is Directory) {
+          child.deleteSync(recursive: true);
+        } else if (child is File) {
+          child.deleteSync();
+        }
+      }
+      continue;
+    }
+    if (entity is Directory) {
+      entity.deleteSync(recursive: true);
+    } else if (entity is File) {
+      entity.deleteSync();
+    }
+  }
 }
 
 bool _shouldPrecache(String path) {
@@ -162,36 +219,51 @@ self.addEventListener('fetch', (event) => {
 
 void _configureHostedCanvasKit() {
   final String cdnBase = Platform.environment['CANVASKIT_CDN_BASE']?.trim() ?? '';
+  final String mainJsCdn = Platform.environment['MAIN_JS_CDN_URL']?.trim() ?? '';
   final File bootstrapFile = File('build/web/flutter_bootstrap.js');
   String bootstrap = bootstrapFile.readAsStringSync();
   const String canvasNeedle = 'let f=U(t,i);';
-  if (!bootstrap.contains(canvasNeedle)) {
+  const String canvasPatched = 'let f=window.__ledgerCanvasKitBaseUrl||U(t,i);';
+  if (bootstrap.contains(canvasNeedle)) {
+    bootstrap = bootstrap.replaceFirst(canvasNeedle, canvasPatched);
+  } else if (!bootstrap.contains(canvasPatched)) {
     throw StateError(
       'Flutter bootstrap format changed; cannot configure CanvasKit fallback.',
     );
   }
-  bootstrap = bootstrap.replaceFirst(
-    canvasNeedle,
-    'let f=window.__ledgerCanvasKitBaseUrl||U(t,i);',
-  );
+  const String mainNeedle = 'let d=e.mainJsPath??"main.dart.js",u=w(a,d);';
+  const String mainPatched =
+      'let d=window.__ledgerMainJsUrl||(e.mainJsPath??"main.dart.js"),u=w(a,d);';
+  if (bootstrap.contains(mainNeedle)) {
+    bootstrap = bootstrap.replaceFirst(mainNeedle, mainPatched);
+  } else if (!bootstrap.contains(mainPatched)) {
+    throw StateError(
+      'Flutter bootstrap main entry format changed; cannot configure CDN.',
+    );
+  }
   bootstrapFile.writeAsStringSync(bootstrap);
 
   final File indexFile = File('build/web/index.html');
   String index = indexFile.readAsStringSync();
   const String bootstrapTag = '<script src="flutter_bootstrap.js" async></script>';
-  if (!index.contains(bootstrapTag)) {
+  if (!index.contains(bootstrapTag) &&
+      !index.contains('// airport-ledger-boot-configured') &&
+      !index.contains('bootFlutter()')) {
     throw StateError('index.html bootstrap tag is missing.');
   }
   final String bootScript =
       '''
   <script>
+    // airport-ledger-boot-configured
     (async function bootFlutter() {
       const loading = document.querySelector('#loading');
       if (loading) {
         loading.textContent = '正在加载离线渲染组件（首次约 10–20 秒）…';
       }
       const cdnBase = ${jsonEncode(cdnBase)};
+      const mainCdn = ${jsonEncode(mainJsCdn)};
       let canvasKitBase = 'canvaskit/';
+      let mainJsUrl = 'main.dart.js';
       if (cdnBase) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 3500);
@@ -213,7 +285,26 @@ void _configureHostedCanvasKit() {
           clearTimeout(timer);
         }
       }
+      if (mainCdn) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        try {
+          const probe = await fetch(mainCdn, {
+            method: 'HEAD',
+            cache: 'no-store',
+            signal: controller.signal
+          });
+          if (probe.ok) {
+            mainJsUrl = mainCdn;
+          }
+        } catch (_) {
+          // Fall back to main.dart.js hosted by this site.
+        } finally {
+          clearTimeout(timer);
+        }
+      }
       window.__ledgerCanvasKitBaseUrl = canvasKitBase;
+      window.__ledgerMainJsUrl = mainJsUrl;
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = 'flutter_bootstrap.js';
@@ -255,6 +346,8 @@ void _configureHostedCanvasKit() {
       })();
     })();
   </script>''';
-  index = index.replaceFirst(bootstrapTag, bootScript);
+  if (index.contains(bootstrapTag)) {
+    index = index.replaceFirst(bootstrapTag, bootScript);
+  }
   indexFile.writeAsStringSync(index);
 }
