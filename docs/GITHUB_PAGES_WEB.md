@@ -18,7 +18,7 @@
 构建命令为：
 
 ```bash
-flutter build web --release --base-href "/<repo-name>/"
+flutter build web --release --no-web-resources-cdn --base-href "/<repo-name>/"
 dart run tool/generate_web_pwa.dart
 ```
 

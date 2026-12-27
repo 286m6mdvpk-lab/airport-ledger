@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
-          flutter build web --release --base-href "/${REPO_NAME}/"
+          flutter build web --release --no-web-resources-cdn --base-href "/${REPO_NAME}/"
           dart run tool/generate_web_pwa.dart
 
       - name: Verify PWA and Web SQLite assets

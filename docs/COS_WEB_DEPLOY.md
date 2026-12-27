@@ -25,14 +25,14 @@
 如果使用自定义域名根路径，构建时不带 GitHub Pages 子路径：
 
 ```powershell
-flutter build web --release
+flutter build web --release --no-web-resources-cdn
 ```
 
 如果站点也部署在域名下的子目录（例如 `https://example.com/ledger/`），则必须传入
 对应的 base href：
 
 ```powershell
-flutter build web --release --base-href "/ledger/"
+flutter build web --release --no-web-resources-cdn --base-href "/ledger/"
 ```
 
 构建完成后确认以下文件都在 `build/web` 根目录：
