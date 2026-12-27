@@ -27,6 +27,11 @@ dart run tool/generate_web_pwa.dart
 `sqflite_sw.js` 是否存在，随后上传 `build/web` 并通过
 `actions/deploy-pages@v4` 发布。
 
+CanvasKit 采用“版本化 jsDelivr + 本站回退”策略：构建前先探测当前提交对应的
+jsDelivr 资源，可用时加速国内网络首次启动；探测失败时自动改用 GitHub Pages
+同源的 `canvaskit/`。实际使用到的 CanvasKit JS/WASM 会在启动后写入 PWA 缓存，
+后续可离线启动；Service Worker 安装阶段不再重复下载全部浏览器变体。
+
 ## 仓库一次性设置
 
 1. 打开 GitHub 仓库的 **Settings → Pages**。

@@ -43,6 +43,7 @@ jobs:
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           flutter build web --release --no-web-resources-cdn --base-href "/${REPO_NAME}/"
+          export CANVASKIT_CDN_BASE="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${GITHUB_SHA}/web/canvaskit/"
           dart run tool/generate_web_pwa.dart
 
       - name: Verify PWA and Web SQLite assets
