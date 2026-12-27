@@ -179,6 +179,51 @@ void main() {
     expect(imageUrl, startsWith('data:image/jpeg;base64,'));
   });
 
+  test('accepts a Base URL and resolves the OpenAI-compatible endpoint', () async {
+    final Directory directory = await Directory.systemTemp.createTemp(
+      'vision_base_url_',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final File source = await createTestImage(
+      directory,
+      width: 80,
+      height: 60,
+    );
+    late Uri capturedUri;
+    final MockClient client = MockClient((http.Request request) async {
+      capturedUri = request.url;
+      return http.Response(
+        apiResponse(<String, dynamic>{
+          'airline': '',
+          'flightDate': '',
+          'flightNo': '',
+          'aircraftNo': '',
+          'gate': '',
+          'baggageCount': null,
+          'staffCount': null,
+          'securityStaff': <String>[],
+          'groundStaff': '',
+          'carrierRep': '',
+          'remark': '',
+        }),
+        200,
+      );
+    });
+    final VisionApi api = VisionApi(
+      client: client,
+      config: const VisionApiConfig(
+        endpoint: 'https://example.test/v1',
+        apiKey: 'test-key',
+        model: 'vision-model',
+      ),
+    );
+    addTearDown(api.close);
+
+    await api.recognizeImage(source.path);
+
+    expect(capturedUri.toString(), 'https://example.test/v1/chat/completions');
+  });
+
   test('returns pending instead of throwing on timeout', () async {
     final Directory directory = await Directory.systemTemp.createTemp(
       'vision_timeout_',

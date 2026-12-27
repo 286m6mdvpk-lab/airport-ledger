@@ -1,7 +1,5 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../models/task.dart';
 import '../services/pdf_export_service.dart';
@@ -9,6 +7,7 @@ import '../services/sound_effect_service.dart';
 import '../theme/app_themes.dart';
 import '../view_models/task_view_model.dart';
 import '../widgets/top_toast.dart';
+import '../widgets/stored_photo_image.dart';
 
 class PdfExportPage extends StatefulWidget {
   const PdfExportPage({
@@ -195,21 +194,44 @@ class _PdfExportPageState extends State<PdfExportPage> {
         : null;
     setState(() => _exporting = true);
     try {
-      final bytes = await widget.pdfService.buildStructuredPdfBytes(
-        selectedTasks,
-      );
-      final Directory temp = await getTemporaryDirectory();
-      final File file = await widget.pdfService.writePdf(
+      late final Uint8List bytes;
+      late final int pageCount;
+      if (kIsWeb) {
+        final List<TaskPhoto> selectedPhotos = PdfPagePlanner.selectSignPhotos(
+          tasks: selectedTasks,
+          photos: _photos.values.expand((List<TaskPhoto> items) => items).toList(growable: false),
+          selectedTaskIds: selectedTasks.map((Task task) => task.id).toSet(),
+          excludedPhotoIds: _excludedPhotoIds,
+        );
+        if (selectedPhotos.isEmpty) {
+          throw StateError('所选任务没有可用签单照片');
+        }
+        bytes = await widget.pdfService.buildPdfBytes(
+          selectedPhotos
+              .map((TaskPhoto photo) => photo.path)
+              .toList(
+                growable: false,
+              ),
+        );
+        pageCount = selectedPhotos.length;
+      } else {
+        bytes = await widget.pdfService.buildStructuredPdfBytes(
+          selectedTasks,
+        );
+        pageCount = selectedTasks.length;
+      }
+      await widget.pdfService.deliverPdf(
         bytes,
-        directory: temp.path,
-      );
-      await widget.pdfService.sharePdf(
-        path: file.path,
         sharePositionOrigin: origin,
+        fileName: kIsWeb ? '安检签单合并_${DateTime.now().millisecondsSinceEpoch}.pdf' : null,
+        subject: kIsWeb ? '安检签单合并PDF' : '结构化现场安检台账PDF',
       );
       SoundEffectService.instance.playUnawaited(UiSoundEffect.pdfDone);
       if (mounted) {
-        TopToast.show(context, '结构化 PDF 已生成，共 ${selectedTasks.length} 页');
+        TopToast.show(
+          context,
+          kIsWeb ? '签单合并 PDF 已下载，共 $pageCount 页' : '结构化 PDF 已生成，共 $pageCount 页',
+        );
       }
     } catch (error) {
       if (mounted) {
@@ -302,7 +324,13 @@ class _PdfExportPageState extends State<PdfExportPage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.picture_as_pdf),
-          label: Text(_exporting ? '正在生成 PDF…' : '生成并分享 PDF'),
+          label: Text(
+            _exporting
+                ? '正在生成 PDF…'
+                : kIsWeb
+                ? '生成并下载合并 PDF'
+                : '生成并分享 PDF',
+          ),
         ),
       ),
     );
@@ -317,13 +345,16 @@ class _PdfExportPageState extends State<PdfExportPage> {
     final List<TaskPhoto> signPhotos = (_photos[task.id] ?? const <TaskPhoto>[])
         .where((TaskPhoto photo) => photo.kind == PhotoKind.sign)
         .toList(growable: false);
-    final List<TaskPhoto> planned = PdfPagePlanner.selectSignPhotos(
+    final List<TaskPhoto> preferred = PdfPagePlanner.selectSignPhotos(
       tasks: <Task>[task],
       photos: signPhotos,
       selectedTaskIds: <String>{task.id},
-      excludedPhotoIds: _excludedPhotoIds,
     );
-    final TaskPhoto? chosen = planned.isEmpty ? null : planned.first;
+    final TaskPhoto? preferredPhoto = preferred.isEmpty ? null : preferred.first;
+    final TaskPhoto? chosen =
+        preferredPhoto != null && !_excludedPhotoIds.contains(preferredPhoto.id)
+        ? preferredPhoto
+        : null;
     final bool selected = _selectedTaskIds.contains(task.id);
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
@@ -344,22 +375,32 @@ class _PdfExportPageState extends State<PdfExportPage> {
                 });
               },
             ),
+            if (preferredPhoto != null)
+              Tooltip(
+                message: chosen != null ? '本次包含该签单照片' : '本次取消该签单照片',
+                child: Checkbox(
+                  key: Key('pdf-photo-include-${preferredPhoto.id}'),
+                  value: chosen != null,
+                  onChanged: (bool? value) {
+                    setState(() {
+                      if (value ?? false) {
+                        _excludedPhotoIds.remove(preferredPhoto.id);
+                      } else {
+                        _excludedPhotoIds.add(preferredPhoto.id);
+                      }
+                    });
+                  },
+                ),
+              ),
             if (chosen != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: File(chosen.path).existsSync()
-                    ? Image.file(
-                        File(chosen.path),
-                        width: 62,
-                        height: 50,
-                        fit: BoxFit.cover,
-                      )
-                    : Container(
-                        width: 62,
-                        height: 50,
-                        color: const Color(0xFFECEFF1),
-                        child: const Icon(Icons.broken_image_outlined),
-                      ),
+                child: StoredPhotoImage(
+                  path: chosen.path,
+                  width: 62,
+                  height: 50,
+                  fit: BoxFit.cover,
+                ),
               )
             else
               Container(

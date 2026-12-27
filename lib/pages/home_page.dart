@@ -7,6 +7,7 @@ import '../services/ledger_builder.dart';
 import '../services/sound_effect_service.dart';
 import '../theme/app_themes.dart';
 import '../view_models/task_view_model.dart';
+import '../widgets/manual_copy_sentence_field.dart';
 import '../widgets/top_toast.dart';
 import 'group_share_page.dart';
 import 'pdf_export_page.dart';
@@ -40,6 +41,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _searchController = TextEditingController(text: widget.viewModel.query);
     _scrollController = ScrollController()..addListener(_onScroll);
+    widget.viewModel.addListener(_showInPageReminder);
     unawaited(_loadStorageUsage());
   }
 
@@ -47,10 +49,27 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
+    widget.viewModel.removeListener(_showInPageReminder);
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
     super.dispose();
+  }
+
+  void _showInPageReminder() {
+    if (!mounted || widget.viewModel.inPageReminderNotice == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.viewModel.inPageReminderNotice == null) {
+        return;
+      }
+      TopToast.show(
+        context,
+        widget.viewModel.inPageReminderNotice!,
+      );
+      widget.viewModel.dismissInPageReminder();
+    });
   }
 
   void _onScroll() {
@@ -153,11 +172,70 @@ class _HomePageState extends State<HomePage> {
       if (mounted) {
         TopToast.show(context, message);
       }
+      if (kind == '到场' && widget.viewModel.clipboardAutoCopyFailed) {
+        await widget.viewModel.selectTask(task.id);
+        if (mounted) {
+          await _showManualCopyFallback();
+        }
+      }
     } on TaskOperationException catch (error) {
       if (mounted) {
         TopToast.show(context, error.message, error: true);
       }
     }
+  }
+
+  Future<void> _showManualCopyFallback() async {
+    final String sentence = widget.viewModel.arrivalSentence();
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('剪贴板受限，点击复制'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              ManualCopySentenceField(
+                text: sentence,
+                selectForManualCopy: true,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '到场短句已自动选中，请点击“点击复制”。',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('关闭'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                try {
+                  await widget.viewModel.copyArrivalSentence();
+                  if (!mounted) {
+                    return;
+                  }
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                    TopToast.show(context, '短句已复制到剪贴板');
+                  }
+                } on TaskOperationException catch (error) {
+                  if (mounted && dialogContext.mounted) {
+                    TopToast.show(context, error.message, error: true);
+                  }
+                }
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('点击复制'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _shareQuick(Task task) async {

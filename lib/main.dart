@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'db/task_dao.dart';
 import 'pages/home_page.dart';
+import 'platform/app_vision_backend.dart';
 import 'services/clipboard_service.dart';
-import 'services/offline_vision_engine.dart';
 import 'services/photo_storage.dart';
 import 'services/reminder_service.dart';
 import 'services/sound_effect_service.dart';
@@ -26,10 +26,10 @@ Future<void> main() async {
   await SoundEffectService.instance.setHapticsEnabled(
     themeController.hapticsEnabled,
   );
-  final OfflineVisionEngine offlineEngine = OfflineVisionEngine();
+  final AppVisionBackend visionBackend = AppVisionBackend.create();
   final TaskViewModel viewModel = TaskViewModel(
     taskDao: TaskDao(),
-    visionApi: offlineEngine,
+    visionApi: visionBackend.engine,
     reminderService: reminderService,
     photoStorage: PhotoStorage(),
     clipboardWriter: const SystemClipboardWriter(),
@@ -40,7 +40,7 @@ Future<void> main() async {
     AirportLedgerApp(
       viewModel: viewModel,
       themeController: themeController,
-      offlineModelAvailable: offlineEngine.isModelAvailable,
+      offlineModelAvailable: visionBackend.isModelAvailable,
     ),
   );
 }

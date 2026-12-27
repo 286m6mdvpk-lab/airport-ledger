@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/task.dart';
@@ -7,6 +6,7 @@ import '../services/sound_effect_service.dart';
 import '../theme/app_themes.dart';
 import '../view_models/task_view_model.dart';
 import '../widgets/top_toast.dart';
+import '../widgets/stored_photo_image.dart';
 
 class GroupSharePage extends StatefulWidget {
   const GroupSharePage({super.key, required this.viewModel});
@@ -101,13 +101,39 @@ class _GroupSharePageState extends State<GroupSharePage> {
           .where((TaskPhoto photo) => _selectedPhotoIds.contains(photo.id))
           .map((TaskPhoto photo) => photo.path)
           .toList(growable: false);
-      await vm.saveImagesToGalleryAndCopyLedger(
+      final bool copied = await vm.saveImagesToGalleryAndCopyLedger(
         selection: selection,
         paths: paths,
       );
       if (mounted) {
         SoundEffectService.instance.playUnawaited(UiSoundEffect.wechatSent);
-        TopToast.show(context, '所选图片已保存到相册，台账文字已复制');
+        TopToast.show(
+          context,
+          kIsWeb
+              ? copied
+                    ? '所选图片已逐张下载，台账文字已复制'
+                    : '所选图片已逐张下载，请手动选择文字复制'
+              : copied
+              ? '所选图片已保存到相册，台账文字已复制'
+              : '所选图片已保存到相册，请手动选择文字复制',
+        );
+        if (!copied) {
+          await showDialog<void>(
+            context: context,
+            builder: (BuildContext context) {
+              return AlertDialog(
+                title: const Text('点击复制台账文字'),
+                content: SelectableText(selection.text),
+                actions: <Widget>[
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('完成'),
+                  ),
+                ],
+              );
+            },
+          );
+        }
       }
     } catch (error) {
       if (mounted) {
@@ -246,7 +272,9 @@ class _GroupSharePageState extends State<GroupSharePage> {
                               key: const Key('group-share-fallback'),
                               onPressed: () => _fallback(selection),
                               icon: const Icon(Icons.save_alt),
-                              label: const Text('存相册并复制兜底'),
+                              label: Text(
+                                kIsWeb ? '下载图片并复制兜底' : '存相册并复制兜底',
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -276,9 +304,9 @@ class _GroupSharePageState extends State<GroupSharePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const Text(
-              '已自动复制最新台账文字',
-              style: TextStyle(
+            Text(
+              selection.clipboardCopied ? '已自动复制最新台账文字' : '剪贴板受限，请选择下方文字后点击复制',
+              style: const TextStyle(
                 color: Color(0xFF2E7D32),
                 fontWeight: FontWeight.w800,
               ),
@@ -309,7 +337,6 @@ class _PhotoChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final File file = File(photo.path);
     final String kindLabel = switch (photo.kind) {
       PhotoKind.sign => '签单',
       PhotoKind.luggage => '行李',
@@ -322,19 +349,12 @@ class _PhotoChoice extends StatelessWidget {
         onChanged: (bool? value) => onChanged(value ?? false),
         secondary: ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: file.existsSync()
-              ? Image.file(
-                  file,
-                  width: 64,
-                  height: 52,
-                  fit: BoxFit.cover,
-                )
-              : Container(
-                  width: 64,
-                  height: 52,
-                  color: const Color(0xFFECEFF1),
-                  child: const Icon(Icons.broken_image_outlined),
-                ),
+          child: StoredPhotoImage(
+            path: photo.path,
+            width: 64,
+            height: 52,
+            fit: BoxFit.cover,
+          ),
         ),
         title: Text('$kindLabel照片'),
         subtitle: const Text('取消勾选仅移出本次发送，不删除本地原图'),

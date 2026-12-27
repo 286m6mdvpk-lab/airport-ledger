@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -44,11 +43,13 @@ class GroupShareSelection {
     required this.task,
     required this.text,
     required this.photos,
+    this.clipboardCopied = true,
   });
 
   final Task task;
   final String text;
   final List<TaskPhoto> photos;
+  final bool clipboardCopied;
 }
 
 class TaskViewModel extends ChangeNotifier {
@@ -100,6 +101,9 @@ class TaskViewModel extends ChangeNotifier {
   bool _recognizing = false;
   bool _loadingMore = false;
   bool _arrivalReminderEnabled = false;
+  bool _clipboardAutoCopyFailed = false;
+  String? _inPageReminderNotice;
+  Timer? _inPageReminderTimer;
   String? _lastError;
   String _query = '';
   String? _statusFilter;
@@ -118,6 +122,8 @@ class TaskViewModel extends ChangeNotifier {
   bool get loadingMore => _loadingMore;
   bool get hasMore => _hasMore;
   bool get arrivalReminderEnabled => _arrivalReminderEnabled;
+  bool get clipboardAutoCopyFailed => _clipboardAutoCopyFailed;
+  String? get inPageReminderNotice => _inPageReminderNotice;
   String? get lastError => _lastError;
   String get query => _query;
   String? get statusFilter => _statusFilter;
@@ -217,7 +223,20 @@ class TaskViewModel extends ChangeNotifier {
 
   Future<void> setReminderEnabled(bool enabled) async {
     _arrivalReminderEnabled = enabled;
+    if (!enabled) {
+      _inPageReminderTimer?.cancel();
+      _inPageReminderTimer = null;
+      _inPageReminderNotice = null;
+    }
     await _repository.saveSetting(reminderSettingKey, enabled ? 'true' : 'false');
+    notifyListeners();
+  }
+
+  void dismissInPageReminder() {
+    if (_inPageReminderNotice == null) {
+      return;
+    }
+    _inPageReminderNotice = null;
     notifyListeners();
   }
 
@@ -278,6 +297,9 @@ class TaskViewModel extends ChangeNotifier {
       try {
         await reminderService.scheduleArrivalReminder(now);
         reminderMessage = '已安排 2 分钟后提醒';
+        if (reminderService.usesInPageFallback) {
+          _scheduleInPageReminder(now);
+        }
       } catch (error) {
         reminderMessage = '提醒设置失败，请在系统设置中检查通知权限';
         await _recordDiagnostic(
@@ -336,6 +358,9 @@ class TaskViewModel extends ChangeNotifier {
     } catch (_) {
       // Reminder cancellation never blocks task closure.
     }
+    _inPageReminderTimer?.cancel();
+    _inPageReminderTimer = null;
+    _inPageReminderNotice = null;
     return '已记录撤岗时间 ${formatHHmm(now)}，检查完毕时间自动计算为 '
         '${formatHHmm(nextComplete)}';
   }
@@ -902,11 +927,8 @@ class TaskViewModel extends ChangeNotifier {
     );
     int total = 0;
     for (final TaskPhoto photo in photos) {
-      final File file = File(photo.path);
       try {
-        if (await file.exists()) {
-          total += await file.length();
-        }
+        total += await PhotoStorage.byteLength(photo.path);
       } catch (_) {
         // Unreadable files are ignored for the storage hint.
       }
@@ -974,22 +996,47 @@ class TaskViewModel extends ChangeNotifier {
     final String text = LedgerBuilder.validate(current).isValid
         ? LedgerBuilder.build(current)
         : LedgerBuilder.buildPreview(current);
-    await clipboardWriter.writeText(text);
+    bool clipboardCopied = true;
+    try {
+      await clipboardWriter.writeText(text);
+    } catch (error) {
+      clipboardCopied = false;
+      await _recordDiagnostic(
+        taskId: current.id,
+        category: 'clipboard',
+        message: error.toString(),
+      );
+    }
     final List<TaskPhoto> photos = await _repository.loadPhotos(current.id);
     final List<TaskPhoto> ordered = <TaskPhoto>[
       ...photos.where((TaskPhoto photo) => photo.kind == PhotoKind.sign),
       ...photos.where((TaskPhoto photo) => photo.kind == PhotoKind.luggage),
       ...photos.where((TaskPhoto photo) => photo.kind == PhotoKind.battery),
     ];
-    return GroupShareSelection(task: current, text: text, photos: ordered);
+    return GroupShareSelection(
+      task: current,
+      text: text,
+      photos: ordered,
+      clipboardCopied: clipboardCopied,
+    );
   }
 
-  Future<void> saveImagesToGalleryAndCopyLedger({
+  Future<bool> saveImagesToGalleryAndCopyLedger({
     required GroupShareSelection selection,
     required List<String> paths,
   }) async {
     await gallerySaver.saveImages(paths);
-    await clipboardWriter.writeText(selection.text);
+    try {
+      await clipboardWriter.writeText(selection.text);
+      return true;
+    } catch (error) {
+      await _recordDiagnostic(
+        taskId: selection.task.id,
+        category: 'clipboard',
+        message: error.toString(),
+      );
+      return false;
+    }
   }
 
   Future<void> createDiagnostic({
@@ -1160,8 +1207,10 @@ class TaskViewModel extends ChangeNotifier {
   Future<bool> _writeArrivalSentence(Task task) async {
     try {
       await clipboardWriter.writeText(LedgerBuilder.buildArrivalSentence(task));
+      _clipboardAutoCopyFailed = false;
       return true;
     } catch (error) {
+      _clipboardAutoCopyFailed = true;
       await _recordDiagnostic(
         taskId: task.id,
         category: 'clipboard',
@@ -1169,6 +1218,27 @@ class TaskViewModel extends ChangeNotifier {
       );
       return false;
     }
+  }
+
+  void _scheduleInPageReminder(int arrivedAtMillis) {
+    _inPageReminderTimer?.cancel();
+    final DateTime due = DateTime.fromMillisecondsSinceEpoch(
+      arrivedAtMillis,
+    ).add(const Duration(minutes: 2));
+    final Duration delay = due.difference(DateTime.now());
+    _inPageReminderTimer = Timer(
+      delay.isNegative ? Duration.zero : delay,
+      () {
+        _inPageReminderNotice = '到岗已满 2 分钟，请确认并记录开始检查时间。';
+        notifyListeners();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _inPageReminderTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _recordDiagnostic({

@@ -69,7 +69,18 @@ class LedgerPreviewPage extends StatelessWidget {
                       child: OutlinedButton.icon(
                         key: const Key('copy-ledger-button'),
                         onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: text));
+                          try {
+                            await Clipboard.setData(ClipboardData(text: text));
+                          } catch (_) {
+                            if (context.mounted) {
+                              TopToast.show(
+                                context,
+                                '剪贴板受限，请长按选择台账文字后复制',
+                                error: true,
+                              );
+                            }
+                            return;
+                          }
                           SoundEffectService.instance.playUnawaited(
                             UiSoundEffect.copySentence,
                           );

@@ -1,7 +1,7 @@
-import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' as sqflite;
 
 import '../models/task.dart';
+import 'database_factory.dart';
 
 class TaskDao {
   TaskDao({this.databaseFactory, this.databasePath});
@@ -91,8 +91,11 @@ class TaskDao {
   }
 
   Future<sqflite.Database> _openDatabase() async {
-    final sqflite.DatabaseFactory factory = databaseFactory ?? sqflite.databaseFactory;
-    final String path = databasePath ?? p.join(await sqflite.getDatabasesPath(), _databaseName);
+    final sqflite.DatabaseFactory factory = databaseFactory ?? defaultDatabaseFactory();
+    final String path = await resolveDatabasePath(
+      databaseName: _databaseName,
+      explicitPath: databasePath,
+    );
     return factory.openDatabase(
       path,
       options: sqflite.OpenDatabaseOptions(

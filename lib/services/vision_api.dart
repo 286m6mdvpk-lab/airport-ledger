@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 
 import '../models/task.dart';
+import 'photo_storage.dart';
 
 class VisionApiConfig {
   const VisionApiConfig({
@@ -215,20 +214,27 @@ JSON 必须且只能包含以下 11 个字段：
 
   /// Never throws to the UI. All failure paths return a pending result.
   Future<VisionRecognitionResult> recognizeImage(String imagePath) async {
+    final Uint8List? sourceBytes = await PhotoStorage.readBytes(imagePath);
+    if (sourceBytes == null || sourceBytes.isEmpty) {
+      return VisionRecognitionResult.pending('本地签单照片不存在，请重新拍摄或选择');
+    }
+    return recognizeImageBytes(sourceBytes);
+  }
+
+  /// Web and native entry point when photo bytes have already been loaded.
+  Future<VisionRecognitionResult> recognizeImageBytes(
+    Uint8List sourceBytes,
+  ) async {
     final VisionApiConfig config = _config ?? await _configProvider!();
     if (!config.isConfigured) {
       return VisionRecognitionResult.pending(
         '未完成视觉模型设置，请到设置页填写接口地址、API Key 和 Model',
       );
     }
-    final File imageFile = File(imagePath);
-    if (!await imageFile.exists()) {
-      return VisionRecognitionResult.pending('本地签单照片不存在，请重新拍摄或选择');
-    }
 
     try {
-      final Uint8List compressed = await compressImageFile(
-        imagePath,
+      final Uint8List compressed = compressImageBytes(
+        sourceBytes,
         maxDimension: maxImageDimension,
         quality: jpegQuality,
       );
@@ -260,17 +266,17 @@ JSON 必须且只能包含以下 11 个字段：
       };
       final http.Response response = await _client
           .post(
-            Uri.parse(config.endpoint),
+            _resolveEndpoint(config.endpoint),
             headers: <String, String>{
-              HttpHeaders.contentTypeHeader: 'application/json; charset=UTF-8',
-              HttpHeaders.acceptHeader: 'application/json',
-              HttpHeaders.authorizationHeader: 'Bearer ${config.apiKey.trim()}',
+              'content-type': 'application/json; charset=UTF-8',
+              'accept': 'application/json',
+              'authorization': 'Bearer ${config.apiKey.trim()}',
             },
             body: jsonEncode(requestBody),
           )
           .timeout(timeout);
 
-      if (response.statusCode != HttpStatus.ok && response.statusCode != HttpStatus.created) {
+      if (response.statusCode != 200 && response.statusCode != 201) {
         return VisionRecognitionResult.pending(
           '视觉识别失败：HTTP ${response.statusCode}',
         );
@@ -287,7 +293,7 @@ JSON 必须且只能包含以下 11 个字段：
       return VisionRecognitionResult.pending(
         '视觉识别超时 8 秒，请稍后重试或手动填写',
       );
-    } on SocketException {
+    } on http.ClientException {
       return VisionRecognitionResult.pending(
         '当前无网络，照片已保存在本地，可联网后重试',
       );
@@ -297,7 +303,17 @@ JSON 必须且只能包含以下 11 个字段：
       );
     } on VisionApiException catch (error) {
       return VisionRecognitionResult.pending(error.message);
-    } catch (_) {
+    } catch (error) {
+      final String detail = error.toString().toLowerCase();
+      if (detail.contains('socketexception') ||
+          detail.contains('network is unreachable') ||
+          detail.contains('failed host lookup') ||
+          detail.contains('connection refused') ||
+          detail.contains('clientexception')) {
+        return VisionRecognitionResult.pending(
+          '当前无网络，照片已保存在本地，可联网后重试',
+        );
+      }
       return VisionRecognitionResult.pending(
         '视觉识别暂时不可用，请稍后重试或手动填写',
       );
@@ -306,6 +322,18 @@ JSON 必须且只能包含以下 11 个字段：
 
   void close() {
     _client.close();
+  }
+
+  Uri _resolveEndpoint(String value) {
+    final Uri uri = Uri.parse(value.trim());
+    final String path = uri.path.replaceAll(RegExp(r'/+$'), '');
+    if (path.endsWith('/chat/completions')) {
+      return uri;
+    }
+    final String resolvedPath = path.endsWith('/v1')
+        ? '$path/chat/completions'
+        : '$path/v1/chat/completions';
+    return uri.replace(path: resolvedPath);
   }
 
   Map<String, dynamic> _decodeResponse(String body) {
@@ -320,27 +348,28 @@ JSON 必须且只能包含以下 11 个字段：
   }
 }
 
-/// Compresses an image in a background isolate before Base64 upload.
+/// Loads and compresses a stored photo before Base64 upload.
 Future<Uint8List> compressImageFile(
   String imagePath, {
   int maxDimension = 1600,
   int quality = 82,
-}) {
-  return Isolate.run(
-    () => _compressImageSync(
-      imagePath,
-      maxDimension: maxDimension,
-      quality: quality,
-    ),
+}) async {
+  final Uint8List? bytes = await PhotoStorage.readBytes(imagePath);
+  if (bytes == null || bytes.isEmpty) {
+    throw const VisionApiException('本地照片不存在或无法读取');
+  }
+  return compressImageBytes(
+    bytes,
+    maxDimension: maxDimension,
+    quality: quality,
   );
 }
 
-Uint8List _compressImageSync(
-  String imagePath, {
-  required int maxDimension,
-  required int quality,
+Uint8List compressImageBytes(
+  Uint8List sourceBytes, {
+  int maxDimension = 1600,
+  int quality = 82,
 }) {
-  final Uint8List sourceBytes = File(imagePath).readAsBytesSync();
   img.Image? decoded = img.decodeImage(sourceBytes);
   if (decoded == null) {
     throw const VisionApiException('本地照片无法解码');

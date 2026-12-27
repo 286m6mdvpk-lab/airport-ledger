@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +8,8 @@ import '../services/ledger_builder.dart';
 import '../services/sound_effect_service.dart';
 import '../theme/app_themes.dart';
 import '../view_models/task_view_model.dart';
+import '../widgets/manual_copy_sentence_field.dart';
+import '../widgets/stored_photo_image.dart';
 import '../widgets/top_toast.dart';
 import 'audit_log_page.dart';
 import 'field_edit_sheet.dart';
@@ -1021,12 +1021,29 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
           }
         },
         icon: const Icon(Icons.copy, size: 18),
-        label: const Text('复制短句'),
+        label: Text(vm.clipboardAutoCopyFailed ? '点击复制' : '复制短句'),
       ),
-      child: SelectableText(
-        sentence,
-        key: const Key('arrival-sentence-text'),
-        style: const TextStyle(height: 1.5, fontWeight: FontWeight.w600),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          ManualCopySentenceField(
+            key: const Key('arrival-sentence-text'),
+            text: sentence,
+            selectForManualCopy: vm.clipboardAutoCopyFailed,
+          ),
+          if (vm.clipboardAutoCopyFailed)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                '剪贴板受限，文字已自动选中，请点击复制。',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFFEF6C00),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1331,7 +1348,6 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
               runSpacing: 8,
               children: vm.taskPhotos
                   .map((TaskPhoto photo) {
-                    final File file = File(photo.path);
                     return SizedBox(
                       width: 96,
                       child: Column(
@@ -1340,20 +1356,12 @@ class _TaskExecutionPageState extends State<TaskExecutionPage> {
                             children: <Widget>[
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
-                                child: file.existsSync()
-                                    ? Image.file(
-                                        file,
-                                        width: 96,
-                                        height: 76,
-                                        fit: BoxFit.cover,
-                                      )
-                                    : Container(
-                                        width: 96,
-                                        height: 76,
-                                        color: spec.surfaceAlt,
-                                        alignment: Alignment.center,
-                                        child: const Icon(Icons.broken_image_outlined),
-                                      ),
+                                child: StoredPhotoImage(
+                                  path: photo.path,
+                                  width: 96,
+                                  height: 76,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                               Positioned(
                                 right: 0,

@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/task.dart';
+import '../services/settings_service.dart';
 import '../services/sound_effect_service.dart';
+import '../services/vision_api.dart';
 import '../theme/app_themes.dart';
 import '../view_models/task_view_model.dart';
 import '../widgets/top_toast.dart';
@@ -23,6 +26,10 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  final SettingsService _visionSettings = SettingsService();
+  final TextEditingController _apiUrlController = TextEditingController();
+  final TextEditingController _apiKeyController = TextEditingController();
+  final TextEditingController _apiModelController = TextEditingController();
   bool _modelAvailable = true;
   bool _loading = true;
 
@@ -41,12 +48,30 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (_) {
       available = false;
     }
+    if (kIsWeb) {
+      try {
+        final VisionApiConfig config = await _visionSettings.loadConfig();
+        _apiUrlController.text = config.endpoint;
+        _apiKeyController.text = config.apiKey;
+        _apiModelController.text = config.model;
+      } catch (_) {
+        // Storage access failure must not block the settings page.
+      }
+    }
     if (mounted) {
       setState(() {
         _modelAvailable = available;
         _loading = false;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _apiUrlController.dispose();
+    _apiKeyController.dispose();
+    _apiModelController.dispose();
+    super.dispose();
   }
 
   @override
@@ -120,6 +145,71 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  if (kIsWeb) ...<Widget>[
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            const Text(
+                              'Web 视觉 OCR 接口',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '支持 OpenAI 兼容接口或完整 /chat/completions 地址。'
+                              '接口失败、离线或超时 8 秒时，照片仍保存在本地并标记待识别。',
+                              style: TextStyle(fontSize: 12, color: spec.muted),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              key: const Key('vision-base-url'),
+                              controller: _apiUrlController,
+                              keyboardType: TextInputType.url,
+                              decoration: const InputDecoration(
+                                labelText: 'Base URL',
+                                hintText: 'https://example.com/v1',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              key: const Key('vision-api-key'),
+                              controller: _apiKeyController,
+                              obscureText: true,
+                              decoration: const InputDecoration(
+                                labelText: 'API Key',
+                                helperText: '仅保存在当前浏览器的本地存储；共享设备请勿保存',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              key: const Key('vision-model'),
+                              controller: _apiModelController,
+                              decoration: const InputDecoration(
+                                labelText: 'Model',
+                                hintText: '例如 gpt-4.1-mini / 视觉模型名',
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton.icon(
+                              key: const Key('save-vision-settings'),
+                              onPressed: _saveVisionSettings,
+                              icon: const Icon(Icons.save_outlined),
+                              label: const Text('保存 OCR 接口配置'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   Card(
                     child: ListTile(
                       key: const Key('producer-credit'),
@@ -140,12 +230,20 @@ class _SettingsPageState extends State<SettingsPage> {
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.memory),
                             title: const Text(
-                              '内置 PP-OCRv5 Mobile',
+                              kIsWeb ? 'Web 端视觉 OCR' : '内置 PP-OCRv5 Mobile',
                               style: TextStyle(fontWeight: FontWeight.w800),
                             ),
-                            subtitle: const Text('完全离线，无需 API Key'),
+                            subtitle: Text(
+                              kIsWeb ? '照片离线保存；识别由上方可配置 HTTP 接口完成' : '完全离线，无需 API Key',
+                            ),
                             trailing: Chip(
-                              label: Text(_modelAvailable ? '已就绪' : '资源缺失'),
+                              label: Text(
+                                kIsWeb
+                                    ? '可配置'
+                                    : _modelAvailable
+                                    ? '已就绪'
+                                    : '资源缺失',
+                              ),
                               backgroundColor: _modelAvailable
                                   ? const Color(0xFFE8F5E9)
                                   : const Color(0xFFFFEBEE),
@@ -289,5 +387,31 @@ class _SettingsPageState extends State<SettingsPage> {
     final ThemeController? controller = AppThemeScope.controllerOf(context);
     await controller?.setHapticsEnabled(value);
     await SoundEffectService.instance.setHapticsEnabled(value);
+  }
+
+  Future<void> _saveVisionSettings() async {
+    final VisionApiConfig config = VisionApiConfig(
+      endpoint: _apiUrlController.text.trim(),
+      apiKey: _apiKeyController.text.trim(),
+      model: _apiModelController.text.trim(),
+    );
+    if (!config.isConfigured) {
+      TopToast.show(
+        context,
+        '请完整填写 Base URL、API Key 和 Model',
+        error: true,
+      );
+      return;
+    }
+    try {
+      await _visionSettings.saveConfig(config);
+      if (mounted) {
+        TopToast.show(context, 'OCR 接口配置已保存');
+      }
+    } catch (error) {
+      if (mounted) {
+        TopToast.show(context, '配置保存失败：$error', error: true);
+      }
+    }
   }
 }
