@@ -38,7 +38,7 @@ void main() {
   test('uses an eight-second default request timeout', () {
     final VisionApi api = VisionApi();
     addTearDown(api.close);
-    expect(api.timeout, const Duration(seconds: 8));
+    expect(api.timeout, const Duration(seconds: 30));
   });
 
   test('parses and maps the exact 11-field JSON model', () {

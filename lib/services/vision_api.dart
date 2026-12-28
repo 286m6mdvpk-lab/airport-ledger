@@ -246,7 +246,7 @@ class VisionApi {
     http.Client? client,
     VisionApiConfig? config,
     Future<VisionApiConfig> Function()? configProvider,
-    this.timeout = const Duration(seconds: 8),
+    this.timeout = const Duration(seconds: 30),
     this.maxImageDimension = 1600,
     this.jpegQuality = 82,
   }) : _client = client ?? http.Client(),
@@ -400,7 +400,7 @@ JSON 必须且只能包含以下 11 个字段：
       return recognized;
     } on TimeoutException {
       return VisionRecognitionResult.pending(
-        '视觉识别超时 8 秒，请稍后重试或手动填写',
+        '视觉识别超时 30 秒，请稍后重试或手动填写',
       );
     } on http.ClientException {
       return VisionRecognitionResult.pending(

@@ -4,6 +4,9 @@ Cloudflare Worker for the Flutter Web shared vision OCR flow. The browser sends
 an OpenAI-compatible `POST /` or `POST /chat/completions` request without a
 ModelScope key. The Worker adds the upstream key and forces the configured
 vision model. Image base64 is only forwarded in memory and is never logged.
+The Worker first requests a fast, non-thinking result, then retries once with
+thinking enabled only when the fast result is malformed or missing fields. The
+whole upstream budget stays below the browser's 30 second timeout.
 
 ## Files
 

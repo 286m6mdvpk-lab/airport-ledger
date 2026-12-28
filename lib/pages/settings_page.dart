@@ -172,7 +172,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 const SizedBox(height: 4),
                                 Text(
                                   '团队共享识别为默认方式，不需要填写个人 API Key。'
-                                  '接口失败、离线或超时 8 秒时，照片仍保存在本地并标记待识别。',
+                                  '接口失败、离线或超时 30 秒时，照片仍保存在本地并标记待识别。',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: spec.muted,
