@@ -69,6 +69,29 @@ void main() {
     expect(tasks.first.task.fields.flightNo, 'CZ3561');
     expect(tasks.first.task.fields.gate, '568A');
   });
+
+  test('migrates a local sync address to the cloud without logging out', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'ledger_account_base_url': 'https://192.168.1.12:8443',
+      'ledger_account_session': jsonEncode(<String, dynamic>{
+        'token': 'existing-token',
+        'user': <String, dynamic>{
+          'id': 1,
+          'username': 'admin',
+          'displayName': '管理员',
+          'role': 'admin',
+          'active': true,
+        },
+      }),
+    });
+    final AccountService service = AccountService();
+
+    await service.load();
+
+    expect(service.baseUrl, AccountService.defaultCloudBaseUrl);
+    expect(service.isLoggedIn, isTrue);
+    expect(service.session?.token, 'existing-token');
+  });
 }
 
 Map<String, dynamic> _serverTask({
