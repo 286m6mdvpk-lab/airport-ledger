@@ -16,6 +16,7 @@ const dataDir = process.env.LEDGER_DATA_DIR
 const uploadDir = path.join(dataDir, 'uploads');
 const batchDir = path.join(dataDir, 'training_batches');
 const webDist = path.resolve(root, 'web_pwa', 'dist');
+const flutterWebDist = path.resolve(root, 'build', 'web');
 const webVersionPath = path.resolve(root, 'web_pwa', 'public', 'version.json');
 const port = Number(process.env.LEDGER_PORT || 8787);
 const httpsPort = Number(process.env.LEDGER_HTTPS_PORT || 8443);
@@ -183,7 +184,8 @@ function sendJson(response, status, body) {
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-App-Token',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
     'Access-Control-Allow-Private-Network': 'true',
-    Vary: 'Origin',
+    'Access-Control-Allow-Local-Network': 'true',
+    Vary: 'Origin, Access-Control-Request-Private-Network, Access-Control-Request-Local-Network',
   });
   response.end(text);
 }
@@ -382,15 +384,15 @@ function certificateHelpPage() {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>现场安检台账证书安装</title><style>body{font-family:-apple-system,"PingFang SC",sans-serif;background:#edf6ff;color:#172033;padding:24px;line-height:1.7}.card{max-width:680px;margin:auto;background:white;border-radius:20px;padding:24px;box-shadow:0 12px 32px #2342}a,button{display:block;text-align:center;background:#1f6fd1;color:white;text-decoration:none;border-radius:12px;padding:13px;margin:10px 0}code{background:#eef2f7;padding:3px 6px;border-radius:5px}</style></head><body><div class="card"><h1>现场安检台账 · 离线网页安装</h1><p>手机必须先安装并信任本机证书，才能在飞行模式下使用网页、离线 OCR 和主屏幕应用。</p><a href="/airport-ledger-ca.crt">1. 下载证书</a><p><b>iPhone：</b>下载后到“设置 → 已下载描述文件”安装，再到“设置 → 通用 → 关于本机 → 证书信任设置”开启完全信任。</p><p><b>安卓：</b>下载后到“设置 → 安全 → 加密与凭据 → 安装 CA 证书”。</p><p>安装完成后打开：</p><ul>${links}</ul></div></body></html>`;
 }
 
-function serveStatic(request, response, pathname) {
+function serveStatic(request, response, pathname, baseDir = webDist) {
   let relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-  let target = path.resolve(webDist, relative);
-  if (!target.startsWith(webDist)) {
+  let target = path.resolve(baseDir, relative);
+  if (!target.startsWith(baseDir)) {
     sendError(response, 403, '禁止访问');
     return;
   }
   if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) {
-    const fallback = path.join(webDist, 'index.html');
+    const fallback = path.join(baseDir, 'index.html');
     if (fs.existsSync(fallback)) target = fallback;
     else {
       sendError(response, 404, '网页版尚未构建，请先运行 npm run build');
@@ -658,7 +660,17 @@ async function handleRequest(request, response) {
       return;
     }
     if (url.pathname.startsWith('/api/')) await handleApi(request, response, url);
-    else serveStatic(request, response, url.pathname);
+    else if (url.pathname === '/airport-ledger') {
+      response.writeHead(302, { Location: '/airport-ledger/' });
+      response.end();
+    } else if (url.pathname.startsWith('/airport-ledger/')) {
+      if (!fs.existsSync(path.join(flutterWebDist, 'index.html'))) {
+        sendError(response, 503, 'Flutter 网页尚未构建，请先运行 flutter build web');
+        return;
+      }
+      const relative = url.pathname.slice('/airport-ledger/'.length) || 'index.html';
+      serveStatic(request, response, relative, flutterWebDist);
+    } else serveStatic(request, response, url.pathname);
   } catch (error) {
     console.error(error);
     if (!response.headersSent) sendError(response, error.status || 500, error.message || '服务器内部错误');
@@ -675,7 +687,8 @@ async function handleApi(request, response, url) {
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-App-Token',
       'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
       'Access-Control-Allow-Private-Network': 'true',
-      Vary: 'Origin',
+      'Access-Control-Allow-Local-Network': 'true',
+      Vary: 'Origin, Access-Control-Request-Private-Network, Access-Control-Request-Local-Network',
     });
     response.end();
     return;
