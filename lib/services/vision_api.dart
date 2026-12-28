@@ -63,8 +63,17 @@ class SharedOcrConfig {
     try {
       final http.Response response = await requestClient
           .get(
-            Uri.base.resolve('config.json'),
-            headers: const <String, String>{'accept': 'application/json'},
+            Uri.base
+                .resolve('config.json')
+                .replace(
+                  queryParameters: <String, String>{
+                    'v': DateTime.now().millisecondsSinceEpoch.toString(),
+                  },
+                ),
+            headers: const <String, String>{
+              'accept': 'application/json',
+              'cache-control': 'no-cache',
+            },
           )
           .timeout(const Duration(seconds: 3));
       if (response.statusCode != 200) {
