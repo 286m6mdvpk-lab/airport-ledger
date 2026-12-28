@@ -39,5 +39,6 @@ Write-Host "电脑访问：http://localhost:$Port"
 foreach ($address in $addresses) {
     Write-Host "手机证书安装入口：http://${address}:$Port"
     Write-Host "手机离线网页 HTTPS：https://${address}:8443"
+    Write-Host "手机完整教学/识别网页：https://${address}:8443/airport-ledger/"
 }
 Write-Host "管理员初始凭据：$server\data\initial-admin.txt"
