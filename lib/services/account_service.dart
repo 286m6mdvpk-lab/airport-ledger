@@ -87,6 +87,7 @@ class AccountService extends ChangeNotifier {
 
   static const String _baseUrlKey = 'ledger_account_base_url';
   static const String _sessionKey = 'ledger_account_session';
+  static const String defaultCloudBaseUrl = 'https://airport-ocr-pages.pages.dev';
 
   final http.Client _client;
   final Future<List<TaskPhoto>> Function(String taskId)? photoLoader;
@@ -102,13 +103,13 @@ class AccountService extends ChangeNotifier {
   Future<void> load() async {
     final SharedPreferences preferences = await SharedPreferences.getInstance();
     String? storedBase = preferences.getString(_baseUrlKey);
-    if (storedBase == null && kIsWeb) {
-      final Uri page = Uri.base;
-      if (page.host == 'localhost' || page.host == '127.0.0.1') {
-        storedBase = 'https://${page.host}:8443';
-      }
+    final String normalizedStored = _normalizeBaseUrl(storedBase ?? '');
+    if (normalizedStored.isEmpty || _isLegacyLocalBaseUrl(normalizedStored)) {
+      _baseUrl = defaultCloudBaseUrl;
+      await preferences.setString(_baseUrlKey, _baseUrl);
+    } else {
+      _baseUrl = normalizedStored;
     }
-    _baseUrl = _normalizeBaseUrl(storedBase ?? '');
     final String? sessionJson = preferences.getString(_sessionKey);
     if (sessionJson != null && sessionJson.isNotEmpty) {
       try {
@@ -388,6 +389,31 @@ class AccountService extends ChangeNotifier {
       trimmed = trimmed.substring(0, trimmed.length - 4);
     }
     return trimmed;
+  }
+
+  static bool _isLegacyLocalBaseUrl(String value) {
+    final Uri? uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return false;
+    }
+    if (uri.port == 8443 || uri.port == 8787) {
+      return true;
+    }
+    final String host = uri.host.toLowerCase();
+    if (host == 'localhost' || host == '127.0.0.1' || host == '::1' || host.endsWith('.local')) {
+      return true;
+    }
+    final List<int> parts = host
+        .split('.')
+        .map((String part) => int.tryParse(part) ?? -1)
+        .toList(growable: false);
+    if (parts.length != 4 || parts.any((int part) => part < 0 || part > 255)) {
+      return false;
+    }
+    return parts[0] == 10 ||
+        parts[0] == 127 ||
+        (parts[0] == 192 && parts[1] == 168) ||
+        (parts[0] == 172 && parts[1] >= 16 && parts[1] <= 31);
   }
 }
 

@@ -64,6 +64,9 @@ app.*.map.json
 /server/data/
 /server/node_modules/
 /server/*.log
+/.wrangler/
+/cloudflare-pages-ocr/.wrangler/
+/cloudflare-pages-ocr/node_modules/
 
 # Widget Preview related
 .widget_preview/

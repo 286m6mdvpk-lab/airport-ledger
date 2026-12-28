@@ -1,5 +1,5 @@
 {
   "useSharedOcr": true,
-  "ocrProxyUrl": "https://192.168.1.12:8443/api/ocr",
+  "ocrProxyUrl": "https://airport-ocr-pages.pages.dev",
   "ocrModel": "Qwen/Qwen3.8-Flash-Next:auto"
 }
