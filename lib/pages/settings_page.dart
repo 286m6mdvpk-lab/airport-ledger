@@ -30,6 +30,8 @@ class _SettingsPageState extends State<SettingsPage> {
   final TextEditingController _apiUrlController = TextEditingController();
   final TextEditingController _apiKeyController = TextEditingController();
   final TextEditingController _apiModelController = TextEditingController();
+  SharedOcrConfig? _sharedOcrConfig;
+  bool _useSharedOcr = true;
   bool _modelAvailable = true;
   bool _loading = true;
 
@@ -50,6 +52,10 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     if (kIsWeb) {
       try {
+        _sharedOcrConfig = await SharedOcrConfig.load();
+        _useSharedOcr = await SharedOcrPreference.isEnabled(
+          _sharedOcrConfig?.useSharedOcr ?? true,
+        );
         final VisionApiConfig config = await _visionSettings.loadConfig();
         _apiUrlController.text = config.endpoint;
         _apiKeyController.text = config.apiKey;
@@ -147,65 +153,105 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 10),
                   if (kIsWeb) ...<Widget>[
                     Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            const Text(
-                              'Web 视觉 OCR 接口',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                const Text(
+                                  'Web 视觉 OCR 接口',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '团队共享识别为默认方式，不需要填写个人 API Key。'
+                                  '接口失败、离线或超时 8 秒时，照片仍保存在本地并标记待识别。',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: spec.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SwitchListTile(
+                            key: const Key('vision-use-shared'),
+                            value: _useSharedOcr,
+                            onChanged: _setSharedOcr,
+                            title: const Text(
+                              '团队共享识别（默认）',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            subtitle: Text(
+                              _sharedOcrConfig?.isUsable == true
+                                  ? '${_sharedOcrConfig!.ocrProxyUrl}\n模型：${_sharedOcrConfig!.ocrModel}'
+                                  : '未读取到 config.json，请检查部署产物',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            secondary: const Icon(Icons.groups_outlined),
+                          ),
+                          const Divider(height: 1),
+                          ExpansionTile(
+                            key: const Key('vision-manual-backup'),
+                            initiallyExpanded: false,
+                            leading: const Icon(Icons.tune_outlined),
+                            title: const Text('手动 OCR 配置（备用）'),
+                            subtitle: const Text('仅关闭团队共享识别时使用'),
+                            childrenPadding: const EdgeInsets.fromLTRB(
+                              12,
+                              2,
+                              12,
+                              12,
+                            ),
+                            children: <Widget>[
+                              TextField(
+                                key: const Key('vision-base-url'),
+                                controller: _apiUrlController,
+                                keyboardType: TextInputType.url,
+                                decoration: const InputDecoration(
+                                  labelText: 'Base URL',
+                                  hintText: 'https://example.com/v1',
+                                  border: OutlineInputBorder(),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '支持 OpenAI 兼容接口或完整 /chat/completions 地址。'
-                              '接口失败、离线或超时 8 秒时，照片仍保存在本地并标记待识别。',
-                              style: TextStyle(fontSize: 12, color: spec.muted),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              key: const Key('vision-base-url'),
-                              controller: _apiUrlController,
-                              keyboardType: TextInputType.url,
-                              decoration: const InputDecoration(
-                                labelText: 'Base URL',
-                                hintText: 'https://example.com/v1',
-                                border: OutlineInputBorder(),
+                              const SizedBox(height: 8),
+                              TextField(
+                                key: const Key('vision-api-key'),
+                                controller: _apiKeyController,
+                                obscureText: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'API Key',
+                                  helperText: '仅保存在当前浏览器；共享设备请勿保存',
+                                  border: OutlineInputBorder(),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              key: const Key('vision-api-key'),
-                              controller: _apiKeyController,
-                              obscureText: true,
-                              decoration: const InputDecoration(
-                                labelText: 'API Key',
-                                helperText: '仅保存在当前浏览器的本地存储；共享设备请勿保存',
-                                border: OutlineInputBorder(),
+                              const SizedBox(height: 8),
+                              TextField(
+                                key: const Key('vision-model'),
+                                controller: _apiModelController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Model',
+                                  hintText: '例如 gpt-4.1-mini / 视觉模型名',
+                                  border: OutlineInputBorder(),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              key: const Key('vision-model'),
-                              controller: _apiModelController,
-                              decoration: const InputDecoration(
-                                labelText: 'Model',
-                                hintText: '例如 gpt-4.1-mini / 视觉模型名',
-                                border: OutlineInputBorder(),
+                              const SizedBox(height: 10),
+                              FilledButton.icon(
+                                key: const Key('save-vision-settings'),
+                                onPressed: _saveVisionSettings,
+                                icon: const Icon(Icons.save_outlined),
+                                label: const Text('保存手动 OCR 配置'),
                               ),
-                            ),
-                            const SizedBox(height: 10),
-                            FilledButton.icon(
-                              key: const Key('save-vision-settings'),
-                              onPressed: _saveVisionSettings,
-                              icon: const Icon(Icons.save_outlined),
-                              label: const Text('保存 OCR 接口配置'),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -234,12 +280,18 @@ class _SettingsPageState extends State<SettingsPage> {
                               style: TextStyle(fontWeight: FontWeight.w800),
                             ),
                             subtitle: Text(
-                              kIsWeb ? '照片离线保存；识别由上方可配置 HTTP 接口完成' : '完全离线，无需 API Key',
+                              kIsWeb
+                                  ? _useSharedOcr
+                                        ? '照片离线保存；默认通过团队共享视觉模型识别'
+                                        : '照片离线保存；当前使用手动备用接口'
+                                  : '完全离线，无需 API Key',
                             ),
                             trailing: Chip(
                               label: Text(
                                 kIsWeb
-                                    ? '可配置'
+                                    ? _useSharedOcr
+                                          ? '团队共享'
+                                          : '手动备用'
                                     : _modelAvailable
                                     ? '已就绪'
                                     : '资源缺失',
@@ -387,6 +439,18 @@ class _SettingsPageState extends State<SettingsPage> {
     final ThemeController? controller = AppThemeScope.controllerOf(context);
     await controller?.setHapticsEnabled(value);
     await SoundEffectService.instance.setHapticsEnabled(value);
+  }
+
+  Future<void> _setSharedOcr(bool value) async {
+    await SharedOcrPreference.setEnabled(value);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _useSharedOcr = value);
+    TopToast.show(
+      context,
+      value ? '已启用团队共享识别' : '已切换到手动备用配置',
+    );
   }
 
   Future<void> _saveVisionSettings() async {

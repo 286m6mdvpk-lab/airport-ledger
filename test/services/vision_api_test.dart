@@ -82,6 +82,20 @@ void main() {
     expect(fields.gate, 'B08');
   });
 
+  test('reads shared OCR runtime configuration', () {
+    final SharedOcrConfig config = SharedOcrConfig.fromJson(
+      <String, dynamic>{
+        'useSharedOcr': true,
+        'ocrProxyUrl': 'https://airport-ocr-proxy.example.workers.dev',
+        'ocrModel': 'Qwen/Qwen3-VL-8B-Instruct',
+      },
+    );
+
+    expect(config.useSharedOcr, isTrue);
+    expect(config.isUsable, isTrue);
+    expect(config.ocrModel, 'Qwen/Qwen3-VL-8B-Instruct');
+  });
+
   test('rejects response without a JSON object', () {
     expect(
       () => parseVisionJsonContent('无法识别'),
@@ -222,6 +236,64 @@ void main() {
     await api.recognizeImage(source.path);
 
     expect(capturedUri.toString(), 'https://example.test/v1/chat/completions');
+  });
+
+  test('shared proxy posts to the Worker root without a browser API key', () async {
+    final Directory directory = await Directory.systemTemp.createTemp(
+      'vision_shared_proxy_',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final File source = await createTestImage(
+      directory,
+      width: 80,
+      height: 60,
+    );
+    late http.Request capturedRequest;
+    final MockClient client = MockClient((http.Request request) async {
+      capturedRequest = request;
+      return http.Response(
+        apiResponse(<String, dynamic>{
+          'airline': '南方航空',
+          'flightDate': '2026.12.27',
+          'flightNo': 'CZ5321',
+          'aircraftNo': 'B-6379',
+          'gate': '545A',
+          'baggageCount': 3,
+          'staffCount': 2,
+          'securityStaff': <String>['段慧颖', '李波'],
+          'groundStaff': '',
+          'carrierRep': '刘康林',
+          'remark': '',
+        }),
+        200,
+        headers: <String, String>{
+          'content-type': 'application/json; charset=utf-8',
+        },
+      );
+    });
+    final VisionApi api = VisionApi(
+      client: client,
+      config: const VisionApiConfig(
+        endpoint: 'https://airport-ocr-proxy.example.workers.dev',
+        apiKey: '',
+        model: 'Qwen/Qwen3-VL-8B-Instruct',
+        sharedProxy: true,
+      ),
+    );
+    addTearDown(api.close);
+
+    final VisionRecognitionResult result = await api.recognizeImage(
+      source.path,
+    );
+
+    expect(result.isRecognized, isTrue);
+    expect(
+      capturedRequest.url.toString(),
+      'https://airport-ocr-proxy.example.workers.dev',
+    );
+    expect(capturedRequest.headers['authorization'], isNull);
+    expect(result.fields.flightNo, 'CZ5321');
+    expect(result.fields.gate, '545A');
   });
 
   test('returns pending instead of throwing on timeout', () async {

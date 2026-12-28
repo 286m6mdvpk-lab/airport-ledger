@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/task.dart';
 import 'photo_storage.dart';
@@ -13,6 +14,7 @@ class VisionApiConfig {
     required this.endpoint,
     required this.apiKey,
     required this.model,
+    this.sharedProxy = false,
   });
 
   factory VisionApiConfig.fromEnvironment() {
@@ -26,9 +28,81 @@ class VisionApiConfig {
   final String endpoint;
   final String apiKey;
   final String model;
+  final bool sharedProxy;
 
   bool get isConfigured =>
-      endpoint.trim().isNotEmpty && apiKey.trim().isNotEmpty && model.trim().isNotEmpty;
+      endpoint.trim().isNotEmpty &&
+      model.trim().isNotEmpty &&
+      (sharedProxy || apiKey.trim().isNotEmpty);
+}
+
+class SharedOcrConfig {
+  const SharedOcrConfig({
+    required this.useSharedOcr,
+    required this.ocrProxyUrl,
+    required this.ocrModel,
+  });
+
+  factory SharedOcrConfig.fromJson(Map<String, dynamic> json) {
+    return SharedOcrConfig(
+      useSharedOcr: json['useSharedOcr'] == true,
+      ocrProxyUrl: json['ocrProxyUrl']?.toString().trim() ?? '',
+      ocrModel: json['ocrModel']?.toString().trim() ?? '',
+    );
+  }
+
+  final bool useSharedOcr;
+  final String ocrProxyUrl;
+  final String ocrModel;
+
+  bool get isUsable =>
+      ocrProxyUrl.isNotEmpty && ocrProxyUrl.startsWith('https://') && ocrModel.isNotEmpty;
+
+  static Future<SharedOcrConfig?> load({http.Client? client}) async {
+    final http.Client requestClient = client ?? http.Client();
+    try {
+      final http.Response response = await requestClient
+          .get(
+            Uri.base.resolve('config.json'),
+            headers: const <String, String>{'accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 3));
+      if (response.statusCode != 200) {
+        return null;
+      }
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is! Map<dynamic, dynamic>) {
+        return null;
+      }
+      return SharedOcrConfig.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null;
+    } finally {
+      if (client == null) {
+        requestClient.close();
+      }
+    }
+  }
+}
+
+class SharedOcrPreference {
+  const SharedOcrPreference._();
+
+  static const String _key = 'web_ocr_use_shared';
+
+  static Future<bool> isEnabled(bool configDefault) async {
+    try {
+      final SharedPreferences preferences = await SharedPreferences.getInstance();
+      return preferences.getBool(_key) ?? configDefault;
+    } catch (_) {
+      return configDefault;
+    }
+  }
+
+  static Future<void> setEnabled(bool enabled) async {
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_key, enabled);
+  }
 }
 
 class VisionApiException implements Exception {
@@ -211,6 +285,9 @@ JSON 必须且只能包含以下 11 个字段：
   final Duration timeout;
   final int maxImageDimension;
   final int jpegQuality;
+  Future<SharedOcrConfig?>? _sharedConfigFuture;
+  final Map<String, VisionRecognitionResult> _recognitionCache =
+      <String, VisionRecognitionResult>{};
 
   /// Never throws to the UI. All failure paths return a pending result.
   Future<VisionRecognitionResult> recognizeImage(String imagePath) async {
@@ -225,10 +302,10 @@ JSON 必须且只能包含以下 11 个字段：
   Future<VisionRecognitionResult> recognizeImageBytes(
     Uint8List sourceBytes,
   ) async {
-    final VisionApiConfig config = _config ?? await _configProvider!();
+    final VisionApiConfig config = await _resolveConfig();
     if (!config.isConfigured) {
       return VisionRecognitionResult.pending(
-        '未完成视觉模型设置，请到设置页填写接口地址、API Key 和 Model',
+        '未完成视觉模型设置，请检查团队共享识别或手动备用配置',
       );
     }
 
@@ -238,6 +315,12 @@ JSON 必须且只能包含以下 11 个字段：
         maxDimension: maxImageDimension,
         quality: jpegQuality,
       );
+      final String cacheKey = _fingerprint(compressed);
+      final VisionRecognitionResult? cached = _recognitionCache.remove(cacheKey);
+      if (cached != null) {
+        _recognitionCache[cacheKey] = cached;
+        return cached;
+      }
       final String base64Image = base64Encode(compressed);
       final Map<String, dynamic> requestBody = <String, dynamic>{
         'model': config.model,
@@ -266,19 +349,36 @@ JSON 必须且只能包含以下 11 个字段：
       };
       final http.Response response = await _client
           .post(
-            _resolveEndpoint(config.endpoint),
+            _resolveEndpoint(config),
             headers: <String, String>{
               'content-type': 'application/json; charset=UTF-8',
               'accept': 'application/json',
-              'authorization': 'Bearer ${config.apiKey.trim()}',
+              if (config.apiKey.trim().isNotEmpty)
+                'authorization': 'Bearer ${config.apiKey.trim()}',
             },
             body: jsonEncode(requestBody),
           )
           .timeout(timeout);
 
       if (response.statusCode != 200 && response.statusCode != 201) {
+        String detail = '';
+        try {
+          final Object? decoded = jsonDecode(response.body);
+          if (decoded is Map<dynamic, dynamic>) {
+            final Object? upstreamError = decoded['error'];
+            if (upstreamError is Map<dynamic, dynamic>) {
+              detail = upstreamError['message']?.toString() ?? '';
+            } else {
+              detail = upstreamError?.toString() ?? '';
+            }
+          }
+        } catch (_) {
+          // Keep the HTTP status fallback without exposing response bodies.
+        }
         return VisionRecognitionResult.pending(
-          '视觉识别失败：HTTP ${response.statusCode}',
+          detail.isEmpty
+              ? '视觉识别失败：HTTP ${response.statusCode}'
+              : '视觉识别失败：$detail（HTTP ${response.statusCode}）',
         );
       }
       final Map<String, dynamic> responseJson = _decodeResponse(response.body);
@@ -286,9 +386,14 @@ JSON 必须且只能包含以下 11 个字段：
       final VisionRecognition recognition = VisionRecognition.fromJson(
         parseVisionJsonContent(content),
       );
-      return VisionRecognitionResult.recognized(
+      final VisionRecognitionResult recognized = VisionRecognitionResult.recognized(
         recognition.toTaskFields(),
       );
+      _recognitionCache[cacheKey] = recognized;
+      if (_recognitionCache.length > 8) {
+        _recognitionCache.remove(_recognitionCache.keys.first);
+      }
+      return recognized;
     } on TimeoutException {
       return VisionRecognitionResult.pending(
         '视觉识别超时 8 秒，请稍后重试或手动填写',
@@ -324,8 +429,11 @@ JSON 必须且只能包含以下 11 个字段：
     _client.close();
   }
 
-  Uri _resolveEndpoint(String value) {
-    final Uri uri = Uri.parse(value.trim());
+  Uri _resolveEndpoint(VisionApiConfig config) {
+    final Uri uri = Uri.parse(config.endpoint.trim());
+    if (config.sharedProxy) {
+      return uri;
+    }
     final String path = uri.path.replaceAll(RegExp(r'/+$'), '');
     if (path.endsWith('/chat/completions')) {
       return uri;
@@ -334,6 +442,42 @@ JSON 必须且只能包含以下 11 个字段：
         ? '$path/chat/completions'
         : '$path/v1/chat/completions';
     return uri.replace(path: resolvedPath);
+  }
+
+  Future<VisionApiConfig> _resolveConfig() async {
+    if (_config != null) {
+      return _config;
+    }
+    if (kIsWeb) {
+      final SharedOcrConfig? shared = await _loadSharedConfig();
+      if (shared != null && shared.isUsable) {
+        final bool enabled = await SharedOcrPreference.isEnabled(
+          shared.useSharedOcr,
+        );
+        if (enabled) {
+          return VisionApiConfig(
+            endpoint: shared.ocrProxyUrl,
+            apiKey: '',
+            model: shared.ocrModel,
+            sharedProxy: true,
+          );
+        }
+      }
+    }
+    return _configProvider!();
+  }
+
+  Future<SharedOcrConfig?> _loadSharedConfig() {
+    return _sharedConfigFuture ??= SharedOcrConfig.load(client: _client);
+  }
+
+  String _fingerprint(Uint8List bytes) {
+    int hash = 0x811C9DC5;
+    for (final int value in bytes) {
+      hash ^= value;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return '${bytes.length}:${hash.toRadixString(16)}';
   }
 
   Map<String, dynamic> _decodeResponse(String body) {
