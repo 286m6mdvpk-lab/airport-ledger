@@ -35,7 +35,7 @@ String apiResponse(Map<String, dynamic> payload) {
 }
 
 void main() {
-  test('uses an eight-second default request timeout', () {
+  test('uses a thirty-second default request timeout', () {
     final VisionApi api = VisionApi();
     addTearDown(api.close);
     expect(api.timeout, const Duration(seconds: 30));

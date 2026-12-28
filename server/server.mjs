@@ -21,6 +21,30 @@ const port = Number(process.env.LEDGER_PORT || 8787);
 const httpsPort = Number(process.env.LEDGER_HTTPS_PORT || 8443);
 const certDir = path.join(dataDir, 'certs');
 
+function readDevVars(filePath) {
+  const values = {};
+  try {
+    for (const line of fs.readFileSync(filePath, 'utf8').split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) continue;
+      const index = trimmed.indexOf('=');
+      values[trimmed.slice(0, index).trim()] = trimmed.slice(index + 1).trim();
+    }
+  } catch {
+    // Local environment variables remain supported when .dev.vars is absent.
+  }
+  return values;
+}
+
+const localDevVars = readDevVars(path.join(root, '.dev.vars'));
+function runtimeSetting(name) {
+  return String(process.env[name] || localDevVars[name] || '').trim();
+}
+
+const ocrUpstreamBaseUrl = runtimeSetting('UPSTREAM_BASE_URL');
+const ocrUpstreamApiKey = runtimeSetting('UPSTREAM_API_KEY');
+const ocrUpstreamModel = runtimeSetting('UPSTREAM_MODEL');
+
 for (const dir of [dataDir, uploadDir, batchDir, certDir]) fs.mkdirSync(dir, { recursive: true });
 
 const db = new DatabaseSync(path.join(dataDir, 'ledger.sqlite'));
@@ -156,8 +180,10 @@ function sendJson(response, status, body) {
     'Content-Length': Buffer.byteLength(text),
     'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': response.req?.headers.origin || '*',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-App-Token',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+    'Access-Control-Allow-Private-Network': 'true',
+    Vary: 'Origin',
   });
   response.end(text);
 }
@@ -313,7 +339,21 @@ function localAddresses() {
 const addresses = localAddresses();
 const certPath = path.join(certDir, 'airport-ledger.crt');
 const keyPath = path.join(certDir, 'airport-ledger.key');
-if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) {
+
+function certificateCoversCurrentAddresses() {
+  if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) return false;
+  try {
+    const certificate = new crypto.X509Certificate(fs.readFileSync(certPath));
+    const subjectAltName = certificate.subjectAltName || '';
+    return addresses.every((address) =>
+      subjectAltName.includes(`IP Address:${address}`),
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (!certificateCoversCurrentAddresses()) {
   const altNames = [
     { type: 2, value: 'localhost' },
     { type: 7, ip: '127.0.0.1' },
@@ -334,7 +374,7 @@ if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) {
   );
   fs.writeFileSync(certPath, pems.cert, 'utf8');
   fs.writeFileSync(keyPath, pems.private, 'utf8');
-  console.log(`[证书] 已生成本地 HTTPS 证书：${certPath}`);
+  console.log(`[证书] 已按当前局域网地址重新生成本地 HTTPS 证书：${certPath}`);
 }
 
 function certificateHelpPage() {
@@ -364,6 +404,238 @@ function serveStatic(request, response, pathname) {
     'Cache-Control': path.basename(target).startsWith('index') ? 'no-cache' : 'public, max-age=3600',
   });
   fs.createReadStream(target).pipe(response);
+}
+
+const OCR_REQUIRED_FIELDS = [
+  'airline',
+  'flightDate',
+  'flightNo',
+  'aircraftNo',
+  'gate',
+  'baggageCount',
+  'staffCount',
+  'securityStaff',
+  'groundStaff',
+  'carrierRep',
+  'remark',
+];
+const OCR_TOTAL_BUDGET_MS = 29000;
+const OCR_FAST_ATTEMPT_MS = 10000;
+const OCR_RETRY_CAP_MS = 20000;
+
+function ocrUpstreamEndpoint(baseUrl) {
+  const normalized = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!normalized) return '';
+  return normalized.endsWith('/chat/completions')
+    ? normalized
+    : `${normalized}/chat/completions`;
+}
+
+function ocrMessageContent(responseJson) {
+  const content = responseJson?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((item) => (typeof item?.text === 'string' ? item.text : ''))
+      .join('');
+  }
+  return '';
+}
+
+function parseOcrVisionContent(content) {
+  let normalized = String(content || '').trim();
+  if (!normalized) return null;
+  normalized = normalized
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+  try {
+    const parsed = JSON.parse(normalized);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : null;
+  } catch {
+    const start = normalized.indexOf('{');
+    const end = normalized.lastIndexOf('}');
+    if (start < 0 || end <= start) return null;
+    try {
+      const parsed = JSON.parse(normalized.slice(start, end + 1));
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? parsed
+        : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+function hasCompleteOcrFields(responseJson) {
+  const fields = parseOcrVisionContent(ocrMessageContent(responseJson));
+  return Boolean(
+    fields &&
+      OCR_REQUIRED_FIELDS.every((field) =>
+        Object.prototype.hasOwnProperty.call(fields, field),
+      ),
+  );
+}
+
+async function requestOcrUpstream({
+  endpoint,
+  body,
+  enableThinking,
+  timeoutMs,
+}) {
+  const payload = {
+    ...body,
+    model: ocrUpstreamModel,
+    stream: false,
+    enable_thinking: enableThinking,
+  };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const upstreamResponse = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${ocrUpstreamApiKey}`,
+        'content-type': 'application/json; charset=utf-8',
+        accept: 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const responseText = await upstreamResponse.text();
+    let responseJson = null;
+    try {
+      responseJson = JSON.parse(responseText);
+    } catch {
+      responseJson = null;
+    }
+    return {
+      ok: upstreamResponse.ok,
+      status: upstreamResponse.status,
+      responseJson,
+      responseText,
+      timedOut: false,
+      transportError: false,
+    };
+  } catch (error) {
+    const timedOut =
+      error?.name === 'TimeoutError' || error?.name === 'AbortError';
+    return {
+      ok: false,
+      status: timedOut ? 504 : 502,
+      responseJson: null,
+      responseText: '',
+      timedOut,
+      transportError: true,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function sendOcrUpstreamFailure(response, attempt) {
+  const upstreamMessage =
+    attempt.responseJson?.error?.message ||
+    attempt.responseJson?.message ||
+    `上游视觉模型请求失败（HTTP ${attempt.status}）`;
+  sendJson(response, attempt.status, {
+    error: String(upstreamMessage),
+    code: attempt.transportError
+      ? attempt.timedOut
+        ? 'upstream_timeout'
+        : 'upstream_unreachable'
+      : 'upstream_error',
+    upstreamStatus: attempt.status,
+  });
+}
+
+async function handleOcrProxy(request, response) {
+  if (!ocrUpstreamBaseUrl || !ocrUpstreamApiKey || !ocrUpstreamModel) {
+    sendJson(response, 500, {
+      error: '本机 OCR 中转尚未配置 UPSTREAM_BASE_URL、UPSTREAM_API_KEY、UPSTREAM_MODEL',
+      code: 'relay_not_configured',
+    });
+    return;
+  }
+  const body = await readJson(request, 14 * 1024 * 1024);
+  if (!body || typeof body !== 'object' || !Array.isArray(body.messages)) {
+    sendJson(response, 400, {
+      error: '请求体必须包含 messages 数组',
+      code: 'messages_required',
+    });
+    return;
+  }
+
+  // Image base64 is only kept in memory for forwarding and is never logged or
+  // persisted by this relay.
+  const endpoint = ocrUpstreamEndpoint(ocrUpstreamBaseUrl);
+  const startedAt = Date.now();
+  const remainingBudget = () =>
+    Math.max(0, OCR_TOTAL_BUDGET_MS - (Date.now() - startedAt) - 500);
+
+  const fastAttempt = await requestOcrUpstream({
+    endpoint,
+    body,
+    enableThinking: false,
+    timeoutMs: Math.min(OCR_FAST_ATTEMPT_MS, remainingBudget()),
+  });
+  if (fastAttempt.ok && hasCompleteOcrFields(fastAttempt.responseJson)) {
+    sendJson(response, fastAttempt.status, fastAttempt.responseJson);
+    return;
+  }
+  if (
+    !fastAttempt.transportError &&
+    [400, 401, 403, 404].includes(fastAttempt.status)
+  ) {
+    sendOcrUpstreamFailure(response, fastAttempt);
+    return;
+  }
+
+  const retryBudget = Math.min(OCR_RETRY_CAP_MS, remainingBudget());
+  if (retryBudget >= 1000) {
+    const accurateAttempt = await requestOcrUpstream({
+      endpoint,
+      body,
+      enableThinking: true,
+      timeoutMs: retryBudget,
+    });
+    if (
+      accurateAttempt.ok &&
+      hasCompleteOcrFields(accurateAttempt.responseJson)
+    ) {
+      sendJson(response, accurateAttempt.status, accurateAttempt.responseJson);
+      return;
+    }
+    if (fastAttempt.ok && fastAttempt.responseJson) {
+      sendJson(response, fastAttempt.status, fastAttempt.responseJson);
+      return;
+    }
+    if (!accurateAttempt.ok) {
+      sendOcrUpstreamFailure(response, accurateAttempt);
+      return;
+    }
+    sendJson(response, 502, {
+      error: '上游视觉模型返回的字段不完整',
+      code: 'vision_json_incomplete',
+    });
+    return;
+  }
+
+  if (fastAttempt.ok && fastAttempt.responseJson) {
+    sendJson(response, fastAttempt.status, fastAttempt.responseJson);
+    return;
+  }
+  if (fastAttempt.transportError) {
+    sendJson(response, fastAttempt.status, {
+      error: fastAttempt.timedOut
+        ? '上游视觉模型响应超时'
+        : '无法连接上游视觉模型服务',
+      code: fastAttempt.timedOut ? 'upstream_timeout' : 'upstream_unreachable',
+    });
+    return;
+  }
+  sendOcrUpstreamFailure(response, fastAttempt);
 }
 
 async function handleRequest(request, response) {
@@ -400,8 +672,10 @@ async function handleApi(request, response, url) {
   if (method === 'OPTIONS') {
     response.writeHead(204, {
       'Access-Control-Allow-Origin': request.headers.origin || '*',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-App-Token',
       'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+      'Access-Control-Allow-Private-Network': 'true',
+      Vary: 'Origin',
     });
     response.end();
     return;
@@ -414,6 +688,24 @@ async function handleApi(request, response, url) {
       webVersion = '';
     }
     sendJson(response, 200, { ok: true, version: '1.0.0', webVersion, time: Date.now() });
+    return;
+  }
+  if (pathname === '/api/ocr/health' && method === 'GET') {
+    sendJson(response, 200, {
+      ok: true,
+      service: 'airport-ocr-local-relay',
+      model: ocrUpstreamModel,
+      upstreamConfigured: Boolean(
+        ocrUpstreamBaseUrl && ocrUpstreamApiKey && ocrUpstreamModel,
+      ),
+    });
+    return;
+  }
+  if (
+    (pathname === '/api/ocr' || pathname === '/api/ocr/chat/completions') &&
+    method === 'POST'
+  ) {
+    await handleOcrProxy(request, response);
     return;
   }
   if (pathname === '/api/login' && method === 'POST') {
