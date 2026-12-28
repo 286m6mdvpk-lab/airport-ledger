@@ -26,6 +26,7 @@ class PdfExportPage extends StatefulWidget {
 class _PdfExportPageState extends State<PdfExportPage> {
   late DateTimeRange _range;
   late Set<String> _selectedTaskIds;
+  final Set<int> _excludedPhotoIds = <int>{};
   Map<String, List<TaskPhoto>> _photos = <String, List<TaskPhoto>>{};
   bool _loading = true;
   bool _exporting = false;
@@ -193,21 +194,34 @@ class _PdfExportPageState extends State<PdfExportPage> {
         : null;
     setState(() => _exporting = true);
     try {
-      final Uint8List bytes = await widget.pdfService.buildStructuredPdfBytes(
-        selectedTasks,
+      final List<TaskPhoto> selectedPhotos = PdfPagePlanner.selectSignPhotos(
+        tasks: selectedTasks,
+        photos: _photos.values.expand((List<TaskPhoto> items) => items).toList(growable: false),
+        selectedTaskIds: selectedTasks.map((Task task) => task.id).toSet(),
+        excludedPhotoIds: _excludedPhotoIds,
       );
-      final int pageCount = selectedTasks.length;
+      if (selectedPhotos.isEmpty) {
+        throw StateError('所选任务没有可用签单照片');
+      }
+      final Uint8List bytes = await widget.pdfService.buildPdfBytes(
+        selectedPhotos
+            .map((TaskPhoto photo) => photo.path)
+            .toList(
+              growable: false,
+            ),
+      );
+      final int pageCount = selectedPhotos.length;
       await widget.pdfService.deliverPdf(
         bytes,
         sharePositionOrigin: origin,
         fileName: kIsWeb ? '安检签单合并_${DateTime.now().millisecondsSinceEpoch}.pdf' : null,
-        subject: kIsWeb ? '安检签单合并PDF' : '结构化现场安检台账PDF',
+        subject: '安检签单合并PDF',
       );
       SoundEffectService.instance.playUnawaited(UiSoundEffect.pdfDone);
       if (mounted) {
         TopToast.show(
           context,
-          kIsWeb ? '签单 PDF 已下载，共 $pageCount 页' : '结构化 PDF 已生成，共 $pageCount 页',
+          kIsWeb ? '原始签单 PDF 已下载，共 $pageCount 页' : '原始签单 PDF 已生成，共 $pageCount 页',
         );
       }
     } catch (error) {
@@ -255,7 +269,7 @@ class _PdfExportPageState extends State<PdfExportPage> {
                       ),
                     ),
                     Text(
-                      '${_selectedTaskIds.length}/${tasks.length} 单 · 结构化表格',
+                      '${_selectedTaskIds.length}/${tasks.length} 单 · 原始签单 · 一单一页',
                       style: TextStyle(
                         color: pdfText,
                         fontWeight: FontWeight.w700,
@@ -327,7 +341,10 @@ class _PdfExportPageState extends State<PdfExportPage> {
       selectedTaskIds: <String>{task.id},
     );
     final TaskPhoto? preferredPhoto = preferred.isEmpty ? null : preferred.first;
-    final TaskPhoto? chosen = preferredPhoto;
+    final TaskPhoto? chosen =
+        preferredPhoto != null && !_excludedPhotoIds.contains(preferredPhoto.id)
+        ? preferredPhoto
+        : null;
     final bool selected = _selectedTaskIds.contains(task.id);
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
@@ -348,6 +365,23 @@ class _PdfExportPageState extends State<PdfExportPage> {
                 });
               },
             ),
+            if (preferredPhoto != null)
+              Tooltip(
+                message: chosen != null ? '本次包含该签单照片' : '本次不导出该签单照片',
+                child: Checkbox(
+                  key: Key('pdf-photo-include-${preferredPhoto.id}'),
+                  value: chosen != null,
+                  onChanged: (bool? value) {
+                    setState(() {
+                      if (value ?? false) {
+                        _excludedPhotoIds.remove(preferredPhoto.id);
+                      } else {
+                        _excludedPhotoIds.add(preferredPhoto.id);
+                      }
+                    });
+                  },
+                ),
+              ),
             if (chosen != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
@@ -394,12 +428,6 @@ class _PdfExportPageState extends State<PdfExportPage> {
                 ],
               ),
             ),
-            if (chosen != null)
-              IconButton(
-                tooltip: '查看 PDF 结构化预览',
-                onPressed: () => _showStructuredPreview(task),
-                icon: const Icon(Icons.table_chart_outlined),
-              ),
             PopupMenuButton<String>(
               onSelected: (String action) {
                 if (action == 'delete-task') {
@@ -431,75 +459,5 @@ class _PdfExportPageState extends State<PdfExportPage> {
   String _dateText(DateTime value) {
     return '${value.year}.${value.month.toString().padLeft(2, '0')}.'
         '${value.day.toString().padLeft(2, '0')}';
-  }
-
-  Future<void> _showStructuredPreview(Task task) async {
-    final TaskFields fields = task.fields;
-    final String count = fields.baggageCount == null
-        ? TaskFields.pendingBaggageLabel
-        : fields.baggageCount == 0
-        ? '0（未开包检查）'
-        : '${fields.baggageCount} 件';
-    final List<(String, String)> rows = <(String, String)>[
-      ('机位 / 登机口', task.displayGate),
-      ('航班号', task.displayFlight),
-      ('航空公司', fields.airline),
-      ('机号', fields.aircraftNo),
-      ('航班日期', fields.flightDate),
-      ('任务类型', fields.taskType),
-      ('开箱件数', count),
-      (
-        '检查结果',
-        fields.hasNoLuggage ? TaskFields.noLuggageCheckResult : fields.batteryInspectionSentence,
-      ),
-      ('检查人', fields.securityStaff.join('、')),
-      ('承运方', fields.carrierRep),
-      if (fields.includeServiceStaff) ('服务方', fields.groundStaff),
-    ];
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text('PDF 结构化预览 · ${task.displayGate}'),
-          content: SizedBox(
-            width: 520,
-            child: SingleChildScrollView(
-              child: Table(
-                border: TableBorder.all(color: Theme.of(context).dividerColor),
-                columnWidths: const <int, TableColumnWidth>{
-                  0: FixedColumnWidth(110),
-                  1: FlexColumnWidth(),
-                },
-                children: rows
-                    .map(
-                      ((String, String) row) => TableRow(
-                        children: <Widget>[
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Text(
-                              row.$1,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Text(row.$2.trim().isEmpty ? '—' : row.$2),
-                          ),
-                        ],
-                      ),
-                    )
-                    .toList(growable: false),
-              ),
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('关闭'),
-            ),
-          ],
-        );
-      },
-    );
   }
 }

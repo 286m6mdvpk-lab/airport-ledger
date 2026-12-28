@@ -327,7 +327,7 @@ class PdfExportService {
       final pw.MemoryImage image = pw.MemoryImage(bytes);
       document.addPage(
         pw.Page(
-          pageFormat: PdfPageFormat.a4,
+          pageFormat: PdfPageFormat.a4.landscape,
           margin: pw.EdgeInsets.zero,
           build: (pw.Context context) {
             return pw.Center(
