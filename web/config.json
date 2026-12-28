@@ -1,5 +1,5 @@
 {
   "useSharedOcr": true,
   "ocrProxyUrl": "https://airport-ocr-proxy.bgch96jjz2.workers.dev",
-  "ocrModel": "Qwen/Qwen3-VL-8B-Instruct"
+  "ocrModel": "Qwen/Qwen3.8-Flash-Next:auto"
 }

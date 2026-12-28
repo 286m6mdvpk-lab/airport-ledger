@@ -277,6 +277,9 @@ JSON 必须且只能包含以下 11 个字段：
 2. securityStaff 必须是字符串数组；多人时拆成多个数组元素。
 3. flightNo 转大写；aircraftNo 转大写并以 B- 开头。
 4. 看不清或签单中没有的字段使用空字符串、空数组或 null，禁止猜测，严禁把空白填成 0。
+5. securityStaff 只允许来源“服务方工作人员签字（安检）”，多人按空格、顿号或逗号拆成独立数组元素；禁止返回包含多个姓名的单个字符串。
+6. groundStaff 只允许来源“服务方工作人员签字（仅限地服公司代理航班）”；carrierRep 只允许来源“承运方代表签字”。三处签字不得互换、串栏或重复借用。
+7. baggageCount、staffCount 必须返回 JSON 数字或 null，不得返回带单位字符串。
 ''';
 
   final http.Client _client;
@@ -325,6 +328,7 @@ JSON 必须且只能包含以下 11 个字段：
       final Map<String, dynamic> requestBody = <String, dynamic>{
         'model': config.model,
         'temperature': 0,
+        'max_tokens': 400,
         'messages': <Map<String, dynamic>>[
           <String, dynamic>{
             'role': 'system',
