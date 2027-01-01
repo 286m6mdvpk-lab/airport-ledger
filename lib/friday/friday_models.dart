@@ -23,6 +23,8 @@ enum FridayVoiceStyle {
   britishButler,
   calmOperations,
   concise,
+  clearHeroine,
+  gentleHeroine,
 }
 
 enum FridayLogKind { user, assistant, operation, system }

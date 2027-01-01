@@ -443,16 +443,22 @@ async function handleFridayTts(request) {
   const chinese = /[\u4e00-\u9fff]/u.test(text);
   if (!text) return errorResponse(request, 400, "缺少待播报文本");
   const profile = chinese
-    ? style === "calmOperations"
-      ? { voice: "zh-CN-YunjianNeural", rate: "-10%", pitch: "-6Hz" }
-      : style === "concise"
-        ? { voice: "zh-CN-YunxiNeural", rate: "-6%", pitch: "-4Hz" }
-        : { voice: "zh-CN-YunyangNeural", rate: "-8%", pitch: "-6Hz" }
-    : style === "calmOperations"
-      ? { voice: "en-GB-RyanNeural", rate: "-8%", pitch: "-4Hz" }
-      : style === "concise"
-        ? { voice: "en-GB-RyanNeural", rate: "-3%", pitch: "-2Hz" }
-        : { voice: "en-GB-RyanNeural", rate: "-7%", pitch: "-4Hz" };
+    ? style === "clearHeroine"
+      ? { voice: "zh-CN-XiaoyiNeural", rate: "-4%", pitch: "+2Hz" }
+      : style === "gentleHeroine"
+        ? { voice: "zh-CN-XiaoxiaoNeural", rate: "-5%", pitch: "+1Hz" }
+        : style === "calmOperations"
+          ? { voice: "zh-CN-YunjianNeural", rate: "-10%", pitch: "-6Hz" }
+          : style === "concise"
+            ? { voice: "zh-CN-YunxiNeural", rate: "-6%", pitch: "-4Hz" }
+            : { voice: "zh-CN-YunyangNeural", rate: "-8%", pitch: "-6Hz" }
+    : style === "clearHeroine" || style === "gentleHeroine"
+      ? { voice: "en-GB-SoniaNeural", rate: "-4%", pitch: "+0Hz" }
+      : style === "calmOperations"
+        ? { voice: "en-GB-RyanNeural", rate: "-8%", pitch: "-4Hz" }
+        : style === "concise"
+          ? { voice: "en-GB-RyanNeural", rate: "-3%", pitch: "-2Hz" }
+          : { voice: "en-GB-RyanNeural", rate: "-7%", pitch: "-4Hz" };
   try {
     const audio = await synthesizeEdgeSpeech({
       text,

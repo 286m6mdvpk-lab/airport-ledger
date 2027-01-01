@@ -159,6 +159,12 @@ class FridayWebPreviewPlatformService implements FridayPlatformService {
         case FridayVoiceStyle.concise:
           utterance.rate = 1.02;
           utterance.pitch = 0.9;
+        case FridayVoiceStyle.clearHeroine:
+          utterance.rate = 0.98;
+          utterance.pitch = 1.12;
+        case FridayVoiceStyle.gentleHeroine:
+          utterance.rate = 0.94;
+          utterance.pitch = 1.05;
       }
       final JSArray<web.SpeechSynthesisVoice> voices = web.window.speechSynthesis.getVoices();
       web.SpeechSynthesisVoice? selected;

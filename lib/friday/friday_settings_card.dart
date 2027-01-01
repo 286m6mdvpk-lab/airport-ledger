@@ -443,6 +443,8 @@ class FridayLabels {
       FridayVoiceStyle.britishButler => '英式管家 · 沉稳（默认）',
       FridayVoiceStyle.calmOperations => '现场指挥 · 克制',
       FridayVoiceStyle.concise => '简洁 · 快速',
+      FridayVoiceStyle.clearHeroine => '清亮动漫女主 · 活力',
+      FridayVoiceStyle.gentleHeroine => '温柔动漫女主 · 自然',
     };
   }
 

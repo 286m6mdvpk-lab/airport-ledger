@@ -68,6 +68,8 @@ powershell -ExecutionPolicy Bypass -File tool/start_friday_preview.ps1
 - 沉稳管家风：`zh-CN-YunyangNeural`，降速 -8%、降音高 -6Hz；
 - 现场指挥风：`zh-CN-YunjianNeural`，降速 -10%、降音高 -6Hz；
 - 简洁助手风：`zh-CN-YunxiNeural`，降速 -6%、降音高 -4Hz；
+- 清亮动漫女主风：`zh-CN-XiaoyiNeural`，原创二次元气质；
+- 温柔动漫女主风：`zh-CN-XiaoxiaoNeural`，自然陪伴型气质；
 - 英文：`en-GB-RyanNeural`；
 - 云端合成失败时自动退回 iOS `AVSpeechSynthesizer`，不会阻塞操作。
 
