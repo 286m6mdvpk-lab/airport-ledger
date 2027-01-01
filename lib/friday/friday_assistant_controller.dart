@@ -903,6 +903,10 @@ class FridayAssistantController extends ChangeNotifier {
     return _platform.permissionStatus();
   }
 
+  Future<Map<String, bool>> watchStatus() {
+    return _platform.watchStatus();
+  }
+
   Future<bool> startManualListening() async {
     _state = FridayAssistantState.recognizing;
     notifyListeners();

@@ -75,6 +75,18 @@ class _FridaySettingsCardState extends State<FridaySettingsCard> {
     }
   }
 
+  Future<void> _testWatch() async {
+    final Map<String, bool> status = await _controller.watchStatus();
+    if (!mounted) return;
+    if (status['supported'] != true) {
+      TopToast.show(context, '当前设备或预览环境不支持 WatchConnectivity');
+      return;
+    }
+    final String activated = status['activated'] == true ? '协议已激活' : '协议未激活';
+    final String reachable = status['reachable'] == true ? 'Watch 可达' : '未发现可达手表端';
+    TopToast.show(context, '$activated，$reachable');
+  }
+
   void _simulateLevel() {
     unawaited(_controller.setInputLevelForPreview(0.84));
     _levelTimer?.cancel();
@@ -412,6 +424,12 @@ class _FridaySettingsCardState extends State<FridaySettingsCard> {
                   _permissionButton('calendar', '日历'),
                   _permissionButton('location', '定位'),
                   _permissionButton('notifications', '通知'),
+                  OutlinedButton.icon(
+                    key: const Key('friday-test-watch'),
+                    onPressed: _testWatch,
+                    icon: const Icon(Icons.watch_outlined, size: 18),
+                    label: const Text('测试 Watch 连接'),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
