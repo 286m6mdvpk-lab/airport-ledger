@@ -40,6 +40,11 @@ abstract class FridayPlatformService {
     required FridayVoiceStyle style,
   });
 
+  Future<bool> playBase64Audio({
+    required String audioBase64,
+    required String mimeType,
+  });
+
   Future<void> stopSpeaking();
 
   Future<bool> appIsForeground();
@@ -107,6 +112,12 @@ class FridayNoopPlatformService implements FridayPlatformService {
     String text, {
     required FridayVoiceStyle style,
   }) async {}
+
+  @override
+  Future<bool> playBase64Audio({
+    required String audioBase64,
+    required String mimeType,
+  }) async => false;
 
   @override
   Future<String> speakPreview({

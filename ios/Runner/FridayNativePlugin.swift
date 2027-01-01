@@ -13,6 +13,7 @@ final class FridayNativePlugin: NSObject,
   FlutterStreamHandler,
   SFSpeechRecognizerDelegate,
   AVSpeechSynthesizerDelegate,
+  AVAudioPlayerDelegate,
   CLLocationManagerDelegate,
   WCSessionDelegate {
 
@@ -20,6 +21,7 @@ final class FridayNativePlugin: NSObject,
   private let audioEngine = AVAudioEngine()
   private let speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))
   private let speechSynthesizer = AVSpeechSynthesizer()
+  private var cloudAudioPlayer: AVAudioPlayer?
   private let locationManager = CLLocationManager()
   private let eventStore = EKEventStore()
   private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
@@ -98,6 +100,11 @@ final class FridayNativePlugin: NSObject,
         style: arguments["style"] as? String ?? "britishButler"
       )
       result(nil)
+    case "playBase64Audio":
+      playBase64Audio(
+        arguments["audioBase64"] as? String ?? "",
+        result: result
+      )
     case "stopSpeaking":
       stopSpeaking()
       result(nil)
@@ -489,8 +496,46 @@ final class FridayNativePlugin: NSObject,
     speechSynthesizer.speak(utterance)
   }
 
+  private func playBase64Audio(_ encoded: String, result: @escaping FlutterResult) {
+    guard let data = Data(base64Encoded: encoded) else {
+      result(false)
+      return
+    }
+    do {
+      try configureAudioSession(
+        monitor: monitoring,
+        inputSource: "automatic",
+        outputSource: "automatic",
+        duckOthers: true
+      )
+      cloudAudioPlayer?.stop()
+      let player = try AVAudioPlayer(data: data)
+      player.delegate = self
+      cloudAudioPlayer = player
+      isSpeaking = true
+      sendEvent(["type": "speech_start"])
+      guard player.prepareToPlay(), player.play() else {
+        isSpeaking = false
+        cloudAudioPlayer = nil
+        sendEvent(["type": "speech_end"])
+        result(false)
+        return
+      }
+      result(true)
+    } catch {
+      isSpeaking = false
+      cloudAudioPlayer = nil
+      sendEvent(["type": "speech_end"])
+      result(false)
+    }
+  }
+
   private func stopSpeaking() {
     speechSynthesizer.stopSpeaking(at: .immediate)
+    if let player = cloudAudioPlayer, player.isPlaying {
+      player.stop()
+      finishSpeaking()
+    }
   }
 
   func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
@@ -501,8 +546,28 @@ final class FridayNativePlugin: NSObject,
     finishSpeaking()
   }
 
+  func audioPlayerDidFinishPlaying(
+    _ player: AVAudioPlayer,
+    successfully flag: Bool
+  ) {
+    if player === cloudAudioPlayer {
+      finishSpeaking()
+    }
+  }
+
+  func audioPlayerDecodeErrorDidOccur(
+    _ player: AVAudioPlayer,
+    error: Error?
+  ) {
+    if player === cloudAudioPlayer {
+      finishSpeaking()
+    }
+  }
+
   private func finishSpeaking() {
+    guard isSpeaking else { return }
     isSpeaking = false
+    cloudAudioPlayer = nil
     if monitoring {
       try? configureAudioSession(
         monitor: true,

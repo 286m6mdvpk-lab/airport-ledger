@@ -395,6 +395,12 @@ class FakeFridayPlatformService implements FridayPlatformService {
   }
 
   @override
+  Future<bool> playBase64Audio({
+    required String audioBase64,
+    required String mimeType,
+  }) async => false;
+
+  @override
   Future<String> speakPreview({
     required String text,
     required FridayVoiceStyle style,
@@ -482,6 +488,12 @@ class FakeFridayCloudService extends FridayCloudService {
       ),
     ];
   }
+
+  @override
+  Future<String?> synthesizeSpeech({
+    required String text,
+    required FridayVoiceStyle style,
+  }) async => null;
 
   @override
   void close() {}

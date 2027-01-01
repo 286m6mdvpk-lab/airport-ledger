@@ -1,5 +1,6 @@
 import ocrWorker from "../cloudflare-worker/worker.js";
 import { scryptAsync } from "@noble/hashes/scrypt";
+import { synthesizeEdgeSpeech } from "./edge-tts-worker.js";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -435,6 +436,50 @@ async function handleFridayNews(request, url) {
   }
 }
 
+async function handleFridayTts(request) {
+  const body = await readJson(request, 32 * 1024);
+  const text = String(body.text || "").trim().slice(0, 800);
+  const style = String(body.style || "britishButler");
+  const chinese = /[\u4e00-\u9fff]/u.test(text);
+  if (!text) return errorResponse(request, 400, "缺少待播报文本");
+  const profile = chinese
+    ? style === "calmOperations"
+      ? { voice: "zh-CN-YunjianNeural", rate: "-10%", pitch: "-6Hz" }
+      : style === "concise"
+        ? { voice: "zh-CN-YunxiNeural", rate: "-6%", pitch: "-4Hz" }
+        : { voice: "zh-CN-YunyangNeural", rate: "-8%", pitch: "-6Hz" }
+    : style === "calmOperations"
+      ? { voice: "en-GB-RyanNeural", rate: "-8%", pitch: "-4Hz" }
+      : style === "concise"
+        ? { voice: "en-GB-RyanNeural", rate: "-3%", pitch: "-2Hz" }
+        : { voice: "en-GB-RyanNeural", rate: "-7%", pitch: "-4Hz" };
+  try {
+    const audio = await synthesizeEdgeSpeech({
+      text,
+      voice: profile.voice,
+      lang: chinese ? "zh-CN" : "en-GB",
+      rate: profile.rate,
+      pitch: profile.pitch,
+      volume: "+0%",
+      outputFormat: "audio-24khz-48kbitrate-mono-mp3",
+      timeoutMs: 15000,
+    });
+    return jsonResponse(request, 200, {
+      audioBase64: bytesToBase64(audio),
+      mimeType: "audio/mpeg",
+      voice: profile.voice,
+      rate: profile.rate,
+      pitch: profile.pitch,
+    });
+  } catch (error) {
+    return errorResponse(
+      request,
+      502,
+      `神经语音暂时不可用：${String(error?.message || error).slice(0, 120)}`,
+    );
+  }
+}
+
 async function handleApi(request, env, url) {
   await ensureAdmin(env);
   const method = request.method || "GET";
@@ -453,6 +498,9 @@ async function handleApi(request, env, url) {
   }
   if (pathname === "/api/friday/news" && method === "GET") {
     return handleFridayNews(request, url);
+  }
+  if (pathname === "/api/friday/tts" && method === "POST") {
+    return handleFridayTts(request);
   }
 
   if (pathname === "/api/login" && method === "POST") {

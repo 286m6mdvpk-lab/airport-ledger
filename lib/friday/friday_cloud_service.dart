@@ -14,6 +14,7 @@ class FridayCloudService {
   final String endpoint;
   DateTime? _weatherCachedAt;
   FridayWeatherSummary? _weatherCache;
+  final Map<String, String> _speechCache = <String, String>{};
 
   Future<String?> chat({
     required String userText,
@@ -169,6 +170,42 @@ class FridayCloudService {
         .where((FridayNewsItem item) => item.title.isNotEmpty)
         .take(limit)
         .toList(growable: false);
+  }
+
+  Future<String?> synthesizeSpeech({
+    required String text,
+    required FridayVoiceStyle style,
+  }) async {
+    final String key = '${style.name}\n$text';
+    final String? cached = _speechCache[key];
+    if (cached != null) return cached;
+    try {
+      final http.Response response = await _client
+          .post(
+            Uri.parse('$endpoint/api/friday/tts'),
+            headers: const <String, String>{
+              'content-type': 'application/json; charset=UTF-8',
+              'accept': 'application/json',
+            },
+            body: jsonEncode(<String, dynamic>{
+              'text': text,
+              'style': style.name,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return null;
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is! Map<dynamic, dynamic>) return null;
+      final String audio = decoded['audioBase64']?.toString() ?? '';
+      if (audio.isEmpty) return null;
+      _speechCache[key] = audio;
+      if (_speechCache.length > 48) {
+        _speechCache.remove(_speechCache.keys.first);
+      }
+      return audio;
+    } catch (_) {
+      return null;
+    }
   }
 
   static String _weatherDescription(int code) {

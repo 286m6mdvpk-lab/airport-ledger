@@ -40,6 +40,7 @@ class FridaySettings {
     this.wakeWord = 'Friday',
     this.bossName = 'Boss',
     this.ttsEnabled = true,
+    this.neuralVoiceEnabled = true,
     this.voiceStyle = FridayVoiceStyle.britishButler,
     this.inputSource = FridayInputSource.automatic,
     this.outputSource = FridayOutputSource.automatic,
@@ -72,6 +73,7 @@ class FridaySettings {
           ? json['bossName'].toString().trim()
           : 'Boss',
       ttsEnabled: json['ttsEnabled'] != false,
+      neuralVoiceEnabled: json['neuralVoiceEnabled'] != false,
       voiceStyle: enumValue(
         FridayVoiceStyle.values,
         json['voiceStyle'],
@@ -107,6 +109,7 @@ class FridaySettings {
   final String wakeWord;
   final String bossName;
   final bool ttsEnabled;
+  final bool neuralVoiceEnabled;
   final FridayVoiceStyle voiceStyle;
   final FridayInputSource inputSource;
   final FridayOutputSource outputSource;
@@ -124,6 +127,7 @@ class FridaySettings {
     'wakeWord': wakeWord,
     'bossName': bossName,
     'ttsEnabled': ttsEnabled,
+    'neuralVoiceEnabled': neuralVoiceEnabled,
     'voiceStyle': voiceStyle.name,
     'inputSource': inputSource.name,
     'outputSource': outputSource.name,
@@ -142,6 +146,7 @@ class FridaySettings {
     String? wakeWord,
     String? bossName,
     bool? ttsEnabled,
+    bool? neuralVoiceEnabled,
     FridayVoiceStyle? voiceStyle,
     FridayInputSource? inputSource,
     FridayOutputSource? outputSource,
@@ -159,6 +164,7 @@ class FridaySettings {
       wakeWord: wakeWord ?? this.wakeWord,
       bossName: bossName ?? this.bossName,
       ttsEnabled: ttsEnabled ?? this.ttsEnabled,
+      neuralVoiceEnabled: neuralVoiceEnabled ?? this.neuralVoiceEnabled,
       voiceStyle: voiceStyle ?? this.voiceStyle,
       inputSource: inputSource ?? this.inputSource,
       outputSource: outputSource ?? this.outputSource,

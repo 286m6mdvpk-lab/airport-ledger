@@ -63,7 +63,15 @@ powershell -ExecutionPolicy Bypass -File tool/start_friday_preview.ps1
 
 ## 声音说明
 
-第一版采用原创的英式管家/现场指挥合成声音配置：较低音高、较慢语速、克制句式。电影 JARVIS 的原声和演员声纹受版权及声音权保护，不能直接提取、克隆或伪装成同一人。后续提供已获授权的商用音色 ID 后，可接入阿里云 CosyVoice。
+第一版默认使用云端神经男声，不再只依赖系统 TTS：
+
+- 沉稳管家风：`zh-CN-YunyangNeural`，降速 -8%、降音高 -6Hz；
+- 现场指挥风：`zh-CN-YunjianNeural`，降速 -10%、降音高 -6Hz；
+- 简洁助手风：`zh-CN-YunxiNeural`，降速 -6%、降音高 -4Hz；
+- 英文：`en-GB-RyanNeural`；
+- 云端合成失败时自动退回 iOS `AVSpeechSynthesizer`，不会阻塞操作。
+
+电影 JARVIS 的原声和演员声纹受版权及声音权保护，不能直接提取、克隆或伪装成同一人。当前目标是尽量接近“低沉、克制、英式管家、现场指挥”的声音气质；正式商用仍建议提供已获授权的 Azure/阿里云音色 ID。
 
 ## 云端 ASR/TTS 待提供
 
@@ -71,9 +79,11 @@ powershell -ExecutionPolicy Bypass -File tool/start_friday_preview.ps1
 
 - 共享视觉 OCR；
 - Friday 文字建议 `/api/friday/chat`；
+- Friday 中文/英文神经语音 `/api/friday/tts`；
+- Friday 日常新闻 `/api/friday/news`；
 - 账号同步与管理员查看。
 
-若要把识别与播报完全切到阿里云百炼，请提供：
+若要把识别与播报完全切到阿里云百炼正式账号，请提供：
 
 1. 阿里云百炼 API Key（只配置到 Cloudflare Secret，不写进 iOS）。
 2. 可用的 Paraformer/Qwen-Omni ASR Endpoint、模型名和调用协议。

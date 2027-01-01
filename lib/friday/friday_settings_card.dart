@@ -155,6 +155,18 @@ class _FridaySettingsCardState extends State<FridaySettingsCard> {
                 ),
               ),
               SwitchListTile(
+                key: const Key('friday-neural-voice-switch'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('云端神经男声'),
+                subtitle: const Text(
+                  '优先使用更接近电影管家的高质量男声；失败自动退回本地声音',
+                ),
+                value: settings.neuralVoiceEnabled,
+                onChanged: (bool value) => _controller.updateSettings(
+                  settings.copyWith(neuralVoiceEnabled: value),
+                ),
+              ),
+              SwitchListTile(
                 key: const Key('friday-listening-settings-switch'),
                 contentPadding: EdgeInsets.zero,
                 title: const Text('值班监听'),

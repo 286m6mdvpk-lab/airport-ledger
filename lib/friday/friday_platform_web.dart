@@ -16,6 +16,7 @@ FridayPlatformService createFridayPlatformService({required bool preview}) {
 class FridayWebPreviewPlatformService implements FridayPlatformService {
   final StreamController<FridayPlatformEvent> _events =
       StreamController<FridayPlatformEvent>.broadcast();
+  web.HTMLAudioElement? _cloudAudio;
 
   @override
   Stream<FridayPlatformEvent> get events => _events.stream;
@@ -93,6 +94,33 @@ class FridayWebPreviewPlatformService implements FridayPlatformService {
     required FridayVoiceStyle style,
   }) async {
     await _speakInternal(text, style);
+  }
+
+  @override
+  Future<bool> playBase64Audio({
+    required String audioBase64,
+    required String mimeType,
+  }) async {
+    try {
+      _cloudAudio?.pause();
+      final web.HTMLAudioElement audio = web.HTMLAudioElement();
+      _cloudAudio = audio;
+      audio.src = 'data:$mimeType;base64,$audioBase64';
+      audio.onplay = ((web.Event _) {
+        _events.add(const FridayPlatformEvent(type: 'speech_start'));
+      }).toJS;
+      audio.onended = ((web.Event _) {
+        _events.add(const FridayPlatformEvent(type: 'speech_end'));
+      }).toJS;
+      audio.onerror = ((web.Event _) {
+        _events.add(const FridayPlatformEvent(type: 'speech_end'));
+      }).toJS;
+      await audio.play().toDart;
+      return true;
+    } catch (_) {
+      _events.add(const FridayPlatformEvent(type: 'speech_end'));
+      return false;
+    }
   }
 
   @override
@@ -205,6 +233,7 @@ class FridayWebPreviewPlatformService implements FridayPlatformService {
   @override
   Future<void> stopSpeaking() async {
     web.window.speechSynthesis.cancel();
+    _cloudAudio?.pause();
   }
 
   @override

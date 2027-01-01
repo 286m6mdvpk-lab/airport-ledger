@@ -139,6 +139,21 @@ class FridayMethodChannelPlatformService implements FridayPlatformService {
   }
 
   @override
+  Future<bool> playBase64Audio({
+    required String audioBase64,
+    required String mimeType,
+  }) async {
+    return (await _method.invokeMethod<bool>(
+          'playBase64Audio',
+          <String, dynamic>{
+            'audioBase64': audioBase64,
+            'mimeType': mimeType,
+          },
+        )) ??
+        false;
+  }
+
+  @override
   Future<String> speakPreview({
     required String text,
     required FridayVoiceStyle style,

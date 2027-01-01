@@ -784,7 +784,22 @@ class FridayAssistantController extends ChangeNotifier {
     if (!_settings.ttsEnabled || _temporaryMuted) return;
     _state = FridayAssistantState.speaking;
     notifyListeners();
-    await _platform.speak(text, style: _settings.voiceStyle);
+    bool playedNeuralAudio = false;
+    if (_settings.neuralVoiceEnabled) {
+      final String? audio = await _cloud.synthesizeSpeech(
+        text: text,
+        style: _settings.voiceStyle,
+      );
+      if (audio != null) {
+        playedNeuralAudio = await _platform.playBase64Audio(
+          audioBase64: audio,
+          mimeType: 'audio/mpeg',
+        );
+      }
+    }
+    if (!playedNeuralAudio) {
+      await _platform.speak(text, style: _settings.voiceStyle);
+    }
     if (!autoTimers) return;
     // Native speech sends speech_end. The preview browser API also emits it;
     // this fallback prevents the UI from staying in "speaking" forever.
