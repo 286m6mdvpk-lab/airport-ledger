@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/task.dart';
+import '../friday/friday_scope.dart';
+import '../friday/friday_status_capsule.dart';
 import '../services/account_service.dart';
 import '../services/ledger_builder.dart';
 import '../services/sound_effect_service.dart';
@@ -463,98 +465,112 @@ class _HomePageState extends State<HomePage> {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final bool compact = constraints.maxWidth < 430;
+        final bool fridayEnabled = FridayScope.maybeOf(context) != null;
         return DecoratedBox(
           decoration: const BoxDecoration(color: Colors.transparent),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 8, 5),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Container(
-                  width: 39,
-                  height: 39,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: <Color>[Color(0xFF64B9FF), Color(0xFF007AFF)],
-                    ),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: const Color(0xFF007AFF).withValues(alpha: 0.24),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 39,
+                      height: 39,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[Color(0xFF64B9FF), Color(0xFF007AFF)],
+                        ),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.24),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.fact_check_rounded,
-                    color: Colors.white,
-                    size: 21,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        '机场现场安检台账',
-                        style: TextStyle(
-                          color: spec.text,
-                          fontSize: compact ? 22 : 26,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.7,
+                      child: const Icon(
+                        Icons.fact_check_rounded,
+                        color: Colors.white,
+                        size: 21,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            '机场现场安检台账',
+                            style: TextStyle(
+                              color: spec.text,
+                              fontSize: compact ? 22 : 26,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.7,
+                            ),
+                          ),
+                          Text(
+                            '${spec.label} · 离线优先 · 自动深色',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: spec.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('global-sound-toggle'),
+                      tooltip: SoundEffectService.instance.enabled ? '全局静音' : '开启音效',
+                      onPressed: _toggleSound,
+                      icon: Icon(
+                        SoundEffectService.instance.enabled
+                            ? Icons.volume_up_outlined
+                            : Icons.volume_off_outlined,
+                      ),
+                    ),
+                    if (widget.accountService != null)
+                      IconButton(
+                        key: const Key('account-button'),
+                        tooltip: widget.accountService!.isLoggedIn ? '我的账号' : '账号登录',
+                        onPressed: _openAccount,
+                        icon: Icon(
+                          widget.accountService!.isLoggedIn
+                              ? Icons.account_circle
+                              : Icons.account_circle_outlined,
                         ),
                       ),
-                      Text(
-                        '${spec.label} · 离线优先 · 自动深色',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: spec.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  key: const Key('global-sound-toggle'),
-                  tooltip: SoundEffectService.instance.enabled ? '全局静音' : '开启音效',
-                  onPressed: _toggleSound,
-                  icon: Icon(
-                    SoundEffectService.instance.enabled
-                        ? Icons.volume_up_outlined
-                        : Icons.volume_off_outlined,
-                  ),
-                ),
-                if (widget.accountService != null)
-                  IconButton(
-                    key: const Key('account-button'),
-                    tooltip: widget.accountService!.isLoggedIn ? '我的账号' : '账号登录',
-                    onPressed: _openAccount,
-                    icon: Icon(
-                      widget.accountService!.isLoggedIn
-                          ? Icons.account_circle
-                          : Icons.account_circle_outlined,
+                    IconButton(
+                      tooltip: '设置与诊断',
+                      onPressed: _openSettings,
+                      icon: const Icon(Icons.settings_outlined),
                     ),
-                  ),
-                IconButton(
-                  tooltip: '设置与诊断',
-                  onPressed: _openSettings,
-                  icon: const Icon(Icons.settings_outlined),
+                    if (compact)
+                      IconButton.filled(
+                        key: const Key('new-task-button'),
+                        tooltip: '新建任务',
+                        onPressed: _createTask,
+                        icon: const Icon(Icons.add),
+                      )
+                    else
+                      FilledButton.icon(
+                        key: const Key('new-task-button'),
+                        onPressed: _createTask,
+                        icon: const Icon(Icons.add),
+                        label: const Text('新建任务'),
+                      ),
+                  ],
                 ),
-                if (compact)
-                  IconButton.filled(
-                    key: const Key('new-task-button'),
-                    tooltip: '新建任务',
-                    onPressed: _createTask,
-                    icon: const Icon(Icons.add),
-                  )
-                else
-                  FilledButton.icon(
-                    key: const Key('new-task-button'),
-                    onPressed: _createTask,
-                    icon: const Icon(Icons.add),
-                    label: const Text('新建任务'),
+                if (fridayEnabled)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 5, right: 5),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FridayStatusCapsule(),
+                    ),
                   ),
               ],
             ),

@@ -28,6 +28,20 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>用于拍摄纸质签单照片</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于 Friday 语音唤醒和值班对讲机监听，仅在您开启值班监听或手动说话时收音</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>用于把 Friday 唤醒词和已命中的对讲机关键句转换为文字</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>用于 Friday 读取今日日程并在您确认后创建日程</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>用于 Friday 读取今日日程并在您确认后创建日程</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于 Friday 获取当前机场或城市天气；拒绝后仍可在设置中手动填写城市</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>用于 Friday 按您的语音指令打开音乐应用并确认播放内容</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>用于选择蓝牙耳机或外接蓝牙适配器作为 Friday 的收音和播报设备</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于连接本机或局域网部署的签单识别服务</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -39,6 +53,15 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>orpheus</string>
+		<string>music</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

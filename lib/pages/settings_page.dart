@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/task.dart';
+import '../friday/friday_assistant_controller.dart';
+import '../friday/friday_scope.dart';
+import '../friday/friday_settings_card.dart';
 import '../services/settings_service.dart';
 import '../services/sound_effect_service.dart';
 import '../services/vision_api.dart';
@@ -84,6 +87,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final AppThemeSpec spec = AppThemeScope.of(context);
     final ThemeController? controller = AppThemeScope.controllerOf(context);
+    final FridayAssistantController? fridayController = FridayScope.maybeOf(context);
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('设置与诊断')),
@@ -151,6 +155,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  if (fridayController != null) ...<Widget>[
+                    FridaySettingsCard(controller: fridayController),
+                    const SizedBox(height: 10),
+                  ],
                   if (kIsWeb) ...<Widget>[
                     Card(
                       clipBehavior: Clip.antiAlias,

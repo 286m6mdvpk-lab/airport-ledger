@@ -67,6 +67,12 @@ app.*.map.json
 /.wrangler/
 /cloudflare-pages-ocr/.wrangler/
 /cloudflare-pages-ocr/node_modules/
+/preview/friday_web_build/
+/preview/friday_preview_*.png
+/preview/friday_cdp*.png
+/tmp/sqlite-assets/
+/tmp/friday_cdp_profile/
+/tmp/friday_edge_profile/
 
 # Widget Preview related
 .widget_preview/

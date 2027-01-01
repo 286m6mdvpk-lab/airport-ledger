@@ -14,5 +14,9 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let fridayRegistrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "FridayNativePlugin"
+    )
+    FridayNativePlugin.register(with: fridayRegistrar)
   }
 }

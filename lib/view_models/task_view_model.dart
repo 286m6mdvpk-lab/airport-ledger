@@ -323,6 +323,32 @@ class TaskViewModel extends ChangeNotifier {
         '${formatHHmm(nextStart)}；$reminderMessage；$copyMessage';
   }
 
+  /// Friday-only fallback for a strong radio arrival phrase when no earlier
+  /// notification task exists. Notification time stays empty for manual fill;
+  /// no arrival sentence is copied until that required time exists.
+  Future<String> recordArrivalWithoutNotification({
+    String? taskId,
+    DateTime? at,
+    bool audit = true,
+  }) async {
+    final Task current = await _resolveTask(taskId);
+    if (current.notifyTime != null) {
+      return recordArrival(taskId: current.id, at: at, audit: audit);
+    }
+    final int now = (at ?? DateTime.now()).millisecondsSinceEpoch;
+    final int defaultStart = DateTime.fromMillisecondsSinceEpoch(now)
+        .add(LedgerTimingRules.startCheckDelay)
+        .millisecondsSinceEpoch;
+    final Task updated = current.copyWith(
+      arriveTime: now,
+      startCheckTime: defaultStart,
+      status: '已到岗',
+    );
+    await _saveTask(updated, old: current, audit: audit, reason: '到场时间');
+    return '已记录到场时间 ${formatHHmm(now)}，开始检查预填 '
+        '${formatHHmm(defaultStart)}；未找到通知时间，请手动补录';
+  }
+
   Future<String> recordWithdrawal({
     String? taskId,
     DateTime? at,

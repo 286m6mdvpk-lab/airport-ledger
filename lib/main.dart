@@ -5,6 +5,11 @@ import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWid
 import 'package:material_ui/material_ui.dart';
 
 import 'db/task_dao.dart';
+import 'friday/friday_assistant_controller.dart';
+import 'friday/friday_feature.dart';
+import 'friday/friday_platform_factory.dart';
+import 'friday/friday_scope.dart';
+import 'friday/friday_task_gateway.dart';
 import 'pages/home_page.dart';
 import 'platform/app_vision_backend.dart';
 import 'repositories/task_repository.dart';
@@ -36,6 +41,13 @@ Future<void> main() async {
     repository: taskRepository,
     accountService: accountService,
   );
+  FridayAssistantController? fridayController;
+  if (FridayFeature.enabled) {
+    fridayController = FridayAssistantController(
+      tasks: LedgerFridayTaskGateway(viewModel),
+      platform: createFridayPlatformService(preview: FridayFeature.preview),
+    );
+  }
 
   runApp(
     AirportLedgerApp(
@@ -43,6 +55,7 @@ Future<void> main() async {
       themeController: themeController,
       offlineModelAvailable: visionBackend.isModelAvailable,
       accountService: accountService,
+      fridayController: fridayController,
     ),
   );
   unawaited(
@@ -51,6 +64,7 @@ Future<void> main() async {
       themeController: themeController,
       accountService: accountService,
       viewModel: viewModel,
+      fridayController: fridayController,
     ),
   );
 }
@@ -60,6 +74,7 @@ Future<void> _initializeInBackground({
   required ThemeController themeController,
   required AccountService accountService,
   required TaskViewModel viewModel,
+  FridayAssistantController? fridayController,
 }) async {
   // The Flutter shell is already visible before any plugin, network, database
   // or audio initialization starts. Feedback initialization never blocks UI.
@@ -87,6 +102,9 @@ Future<void> _initializeInBackground({
         .catchError((Object _) {}),
   );
   unawaited(accountService.load().catchError((Object _) {}));
+  if (fridayController != null) {
+    unawaited(fridayController.initialize().catchError((Object _) {}));
+  }
   try {
     await viewModel.initialize().timeout(const Duration(seconds: 15));
   } on TimeoutException {
@@ -107,12 +125,14 @@ class AirportLedgerApp extends StatefulWidget {
     required this.themeController,
     this.offlineModelAvailable,
     this.accountService,
+    this.fridayController,
   });
 
   final TaskViewModel viewModel;
   final ThemeController themeController;
   final Future<bool> Function()? offlineModelAvailable;
   final AccountService? accountService;
+  final FridayAssistantController? fridayController;
 
   @override
   State<AirportLedgerApp> createState() => _AirportLedgerAppState();
@@ -147,7 +167,7 @@ class _AirportLedgerAppState extends State<AirportLedgerApp> with WidgetsBinding
       listenable: widget.themeController,
       builder: (BuildContext context, Widget? child) {
         final AppThemeSpec spec = widget.themeController.theme;
-        return AppThemeScope(
+        final Widget app = AppThemeScope(
           controller: widget.themeController,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
@@ -175,6 +195,8 @@ class _AirportLedgerAppState extends State<AirportLedgerApp> with WidgetsBinding
             ),
           ),
         );
+        final FridayAssistantController? friday = widget.fridayController;
+        return friday == null ? app : FridayScope(controller: friday, child: app);
       },
     );
   }

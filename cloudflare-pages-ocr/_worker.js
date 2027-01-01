@@ -240,6 +240,201 @@ async function createTrainingBatch(request, env, { force, triggerSource }) {
   return { batchId, sampleCount: available.length, path: job.batchPath };
 }
 
+function fridayUpstreamEndpoint(baseUrl) {
+  const normalized = String(baseUrl || "").trim().replace(/\/+$/, "");
+  if (!normalized) return "";
+  return normalized.endsWith("/chat/completions")
+    ? normalized
+    : `${normalized}/chat/completions`;
+}
+
+async function handleFridayChat(request, env) {
+  const body = await readJson(request, 32 * 1024);
+  const message = String(body.message || "").trim().slice(0, 1200);
+  const context = String(body.context || "").trim().slice(0, 1200);
+  if (!message) return errorResponse(request, 400, "缺少语音指令文本");
+  const endpoint = fridayUpstreamEndpoint(env.UPSTREAM_BASE_URL);
+  const apiKey = String(env.UPSTREAM_API_KEY || "").trim();
+  const model = String(env.UPSTREAM_MODEL || "").trim();
+  if (!endpoint || !apiKey || !model) {
+    return errorResponse(request, 503, "Friday 智能对话服务尚未配置");
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const upstream = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json; charset=utf-8",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.35,
+        max_tokens: 220,
+        enable_thinking: false,
+        messages: [
+          {
+            role: "system",
+            content:
+              "你是工作人员的私人中文语音管家 Friday。称呼用户为 Boss，语气克制、简洁、可靠。不要主动索要登机牌、身份证件、航班或安检信息；只有用户明确询问安检业务时才使用安检术语。用户说参加年会、聚会或活动时，应给出时间、着装、交通或礼品等准备建议，不要反问排班或调休。只给一到两句可执行建议，最多追问一个关键信息。不得声称已执行尚未完成的写日历、发消息、建单或拍照操作。",
+          },
+          {
+            role: "user",
+            content: `${context ? `${context}\n` : ""}${message}`,
+          },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    const upstreamText = await upstream.text();
+    let upstreamJson = null;
+    try {
+      upstreamJson = JSON.parse(upstreamText);
+    } catch {
+      upstreamJson = null;
+    }
+    if (!upstream.ok || !upstreamJson) {
+      return errorResponse(
+        request,
+        upstream.status || 502,
+        upstreamJson?.error?.message || "Friday 智能对话暂时不可用",
+      );
+    }
+    const content = upstreamJson?.choices?.[0]?.message?.content;
+    const text = typeof content === "string"
+      ? content.trim()
+      : Array.isArray(content)
+        ? content
+            .map((item) => (typeof item?.text === "string" ? item.text : ""))
+            .join("")
+            .trim()
+        : "";
+    if (!text) return errorResponse(request, 502, "Friday 智能对话未返回内容");
+    return jsonResponse(request, 200, { text });
+  } catch {
+    return errorResponse(request, 504, "Friday 智能对话响应超时");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const FRIDAY_NEWS_FEEDS = {
+  top: {
+    url: "https://www.chinanews.com/rss/scroll-news.xml",
+    source: "中国新闻网",
+  },
+  china: {
+    url: "https://www.chinanews.com/rss/china.xml",
+    source: "中国新闻网",
+  },
+  world: {
+    url: "https://www.chinanews.com/rss/world.xml",
+    source: "中国新闻网",
+  },
+  finance: {
+    url: "https://www.chinanews.com/rss/finance.xml",
+    source: "中国新闻网",
+  },
+  sports: {
+    url: "https://www.chinanews.com/rss/sports.xml",
+    source: "中国新闻网",
+  },
+  tech: {
+    url: "https://rss.sina.com.cn/tech/rollnews.xml",
+    source: "新浪科技",
+  },
+};
+
+function decodeXmlText(value) {
+  return String(value || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      try {
+        return String.fromCodePoint(Number.parseInt(hex, 16));
+      } catch {
+        return "";
+      }
+    })
+    .replace(/&#(\d+);/g, (_, decimal) => {
+      try {
+        return String.fromCodePoint(Number.parseInt(decimal, 10));
+      } catch {
+        return "";
+      }
+    })
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&");
+}
+
+function rssTag(block, tagNames) {
+  for (const tag of tagNames) {
+    const match = block.match(
+      new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"),
+    );
+    if (match) return decodeXmlText(match[1]).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  }
+  return "";
+}
+
+async function handleFridayNews(request, url) {
+  const requested = String(url.searchParams.get("category") || "top").toLowerCase();
+  const category = Object.prototype.hasOwnProperty.call(FRIDAY_NEWS_FEEDS, requested)
+    ? requested
+    : "top";
+  const limit = Math.max(1, Math.min(8, Number(url.searchParams.get("limit") || 5)));
+  const feed = FRIDAY_NEWS_FEEDS[category];
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch(feed.url, {
+      headers: {
+        "user-agent": "Mozilla/5.0 AirportLedgerFriday/1.0",
+        accept: "application/rss+xml, application/xml, text/xml",
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return errorResponse(request, response.status || 502, "新闻源暂时不可用");
+    }
+    const xml = await response.text();
+    const itemBlocks = Array.from(
+      xml.matchAll(/<item\b[^>]*>[\s\S]*?<\/item>/gi),
+      (match) => match[0],
+    );
+    const entryBlocks = itemBlocks.length
+      ? itemBlocks
+      : Array.from(
+          xml.matchAll(/<entry\b[^>]*>[\s\S]*?<\/entry>/gi),
+          (match) => match[0],
+        );
+    const items = entryBlocks
+      .map((block) => ({
+        title: rssTag(block, ["title"]),
+        link: rssTag(block, ["link", "guid"]),
+        published: rssTag(block, ["pubDate", "published", "updated"]),
+        summary: rssTag(block, ["description", "summary", "content"]).slice(0, 220),
+        source: feed.source,
+      }))
+      .filter((item) => item.title)
+      .slice(0, limit);
+    return jsonResponse(request, 200, {
+      category,
+      source: feed.source,
+      items,
+    });
+  } catch {
+    return errorResponse(request, 504, "新闻源响应超时");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handleApi(request, env, url) {
   await ensureAdmin(env);
   const method = request.method || "GET";
@@ -252,6 +447,12 @@ async function handleApi(request, env, url) {
       webVersion: "",
       time: Date.now(),
     });
+  }
+  if (pathname === "/api/friday/chat" && method === "POST") {
+    return handleFridayChat(request, env);
+  }
+  if (pathname === "/api/friday/news" && method === "GET") {
+    return handleFridayNews(request, url);
   }
 
   if (pathname === "/api/login" && method === "POST") {
