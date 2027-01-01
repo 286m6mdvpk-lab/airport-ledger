@@ -89,4 +89,4 @@ powershell -ExecutionPolicy Bypass -File tool/start_friday_preview.ps1
 - iOS 不允许第三方 App 静默向前台音乐 App 发送暂停/下一首/上一首；只能打开音乐 App 或网易云搜索页让用户确认。
 - Watch 仅预留 WatchConnectivity 协议，不含 watchOS 伴生 App。
 - 电脑预览不直接调用麦克风，使用情景按钮和输入框模拟语音；播报使用浏览器系统声音。
-- 当前工作环境是 Windows，无法真实执行 `flutter build ios` 或编译检查 Swift；需要 macOS + Xcode 做最终 iOS 编译验收。
+- 当前工作环境是 Windows，但已通过 GitHub Actions 的 macOS runner 真实执行 iOS Release 构建；运行 `53088826512` 成功，并生成约 50.6 MB 的 `Runner-unsigned-ipa` 未签名工件。真机安装、签名、麦克风/后台音频实测仍需要 iPhone 与 Apple 签名流程。
